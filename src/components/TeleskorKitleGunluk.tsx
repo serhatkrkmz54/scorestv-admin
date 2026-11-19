@@ -565,6 +565,10 @@ export default function TeleskorKitleGunluk() {
       yeniUye: topla_((n) => n.yeniUye),
       yeniUyeDun: dun?.yeniUye ?? null,
       tepe,
+      // Mağaza raporları geriden geliyor: dönemin son günleri boş olabilir,
+      // toplam o günleri içermez. Kutuda son verili gün yazılır.
+      playSon: [...tamam].reverse().find((n) => sayiMi(n.playKurulum))?.gun ?? null,
+      appSon: [...tamam].reverse().find((n) => sayiMi(n.appIlk))?.gun ?? null,
     };
   }, [noktalar, bugun]);
 
@@ -614,13 +618,25 @@ export default function TeleskorKitleGunluk() {
             <OzetKutusu
               baslik={`Google Play kurulum · ${donemAdi}`}
               deger={playAcik || sayiMi(ozet.play) ? s(ozet.play) : "-"}
-              ipucu={playAcik ? "Google'ın raporu; son 2-3 gün gecikmeli gelir" : "Rapor bağlı değil"}
+              ipucu={
+                !playAcik
+                  ? "Rapor bağlı değil"
+                  : ozet.playSon
+                    ? `Son veri ${kisaGun(ozet.playSon)} · Google bir haftaya kadar geriden yazar`
+                    : "Google'ın raporu; bir haftaya kadar geriden gelir"
+              }
               ikon={<Download size={20} />}
             />
             <OzetKutusu
               baslik={`App Store ilk indirme · ${donemAdi}`}
               deger={appAcik || sayiMi(ozet.app) ? s(ozet.app) : "-"}
-              ipucu={appAcik ? "Apple'ın raporu; dün sabaha doğru gelir" : "Rapor bağlı değil"}
+              ipucu={
+                !appAcik
+                  ? "Rapor bağlı değil"
+                  : ozet.appSon
+                    ? `Son veri ${kisaGun(ozet.appSon)} · Apple'ın günü Pasifik saatiyle`
+                    : "Apple'ın raporu; dün öğleden sonra gelir"
+              }
               ikon={<Download size={20} />}
             />
             <OzetKutusu
@@ -862,7 +878,7 @@ export default function TeleskorKitleGunluk() {
               <dt><b>Yeni bildirim</b></dt>
               <dd style={{ margin: 0 }}>O gün ilk kez kaydolan bildirim cihazı; geçmişe dönük dolu, yeni kurulumun yaklaşık göstergesi.</dd>
               <dt><b>Google Play</b></dt>
-              <dd style={{ margin: 0 }}>Google&apos;ın raporu: o gün kuran / kaldıran Android cihaz ve uygulamanın kurulu olduğu cihaz. Son 2-3 gün gecikmeli.</dd>
+              <dd style={{ margin: 0 }}>Google&apos;ın raporu: o gün kuran / kaldıran Android cihaz ve uygulamanın kurulu olduğu cihaz. Google dosyayı bir haftaya kadar geriden yazıyor; son günler boş kalır.</dd>
               <dt><b>App Store</b></dt>
               <dd style={{ margin: 0 }}>Apple&apos;ın satış raporu: ilk kez indiren Apple hesabı, aynı hesabın tekrar indirmesi, güncelleme. Apple kaldırma vermez; günü Pasifik saatine göre.</dd>
               <dt><b>Web</b></dt>
