@@ -638,6 +638,24 @@ export async function apiTeleskorGonderiSil(gonderiId: number): Promise<void> {
   await parse<{ ok: boolean }>(res);
 }
 
+/**
+ * Gönderiyi hassas içerik olarak işaretler ya da yönetici işaretini
+ * kaldırır — gerekçe ZORUNLU (sunucu en az 3 karakter ister, denetim
+ * kaydına girer). Gönderi silinmez, şikayetler kapanmaz.
+ */
+export async function apiTeleskorGonderiHassas(
+  gonderiId: number,
+  hassas: boolean,
+  gerekce: string,
+): Promise<void> {
+  const res = await fetch(`/api/teleskor/akis/gonderi/${gonderiId}/hassas`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hassas, gerekce }),
+  });
+  await parse<{ gonderiId: number; hassas: boolean }>(res);
+}
+
 /** Yorumu gizler — gönderiye dokunmaz, yorum sayacı düşer. */
 export async function apiTeleskorYorumSil(yorumId: number): Promise<void> {
   const res = await fetch(`/api/teleskor/akis/yorum/${yorumId}`, {

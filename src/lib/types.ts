@@ -538,6 +538,14 @@ export interface TeleskorAkisSikayeti {
   /** Dolu = gönderi zaten moderasyonla kaldırılmış. */
   gonderi_silindi: string | null;
   gonderi_yazari: string | null;
+  /**
+   * HASSAS İÇERİK (V91) — iki ayrı işaret: yazarın kendi işareti ve
+   * yöneticinin. Panel yalnız YÖNETİCİ işaretini değiştirebilir; yazarın
+   * işareti gösterilir ama kaldırılamaz. Eski sunucu alanı göndermezse
+   * `undefined` (düğme yine "işaretle" der).
+   */
+  hassas_yazar?: boolean;
+  hassas_moderasyon?: boolean;
 
   yorum_metni: string | null;
   yorum_silindi: string | null;

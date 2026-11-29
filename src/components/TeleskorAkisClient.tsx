@@ -6,6 +6,7 @@ import {
   apiTeleskorGonderiSil,
   apiTeleskorYorumSil,
   apiTeleskorAkisSikayetKapat,
+  apiTeleskorGonderiHassas,
   ApiError,
 } from "@/lib/api-client";
 import type {
@@ -33,6 +34,10 @@ import TeleskorOnayModal from "./TeleskorOnayModal";
  *   <li><b>Yorumu sil:</b> gönderiye DOKUNULMAZ, yalnız o yorum gider ve
  *       gönderinin yorum sayacı düşer.</li>
  *   <li><b>Yersiz bul:</b> içeriğe hiç dokunulmaz, şikayet kapanır.</li>
+ *   <li><b>Hassas işaretle (V91):</b> gönderi SİLİNMEZ; uygulamada
+ *       bulanık ya da gizli gösterilir (izleyenin "hassas içerik"
+ *       tercihine göre). Gerekçe zorunlu, denetim kaydına girer.
+ *       Şikayetler kendiliğinden kapanmaz: yönetici ayrıca karar verir.</li>
  * </ul>
  * Silme düğmeleri tek düğmeye indirilseydi bir yorum yüzünden gönderiyi
  * kaldırmak tek dokunuş olurdu — orantısız ve geri alınması yönetici
@@ -51,7 +56,9 @@ export default function TeleskorAkisClient() {
     uyari: string;
     tehlikeli: boolean;
     onayMetni: string;
-    calistir: () => Promise<void>;
+    /** Gerekçe zorunlu mu (yalnız hassas işaretinde — sunucu istiyor). */
+    gerekceli?: boolean;
+    calistir: (not: string) => Promise<void>;
   } | null>(null);
 
   const load = useCallback(async () => {
@@ -120,6 +127,30 @@ export default function TeleskorAkisClient() {
     });
   }
 
+  function hassasDegistir(g: TeleskorAkisSikayeti[]) {
+    const ilk = g[0];
+    const isaretle = !ilk.hassas_moderasyon;
+    setOnay({
+      baslik: isaretle ? "Hassas içerik olarak işaretle" : "Hassas işaretini kaldır",
+      uyari: isaretle
+        ? `${ilk.gonderi_yazari ?? "?"} kullanıcısının gönderisi hassas içerik ` +
+          "olarak işaretlenecek. Gönderi SİLİNMEZ; uygulamada izleyenin " +
+          "tercihine göre bulanık ya da gizli görünür. Şikayetler açık kalır."
+        : "Yöneticinin koyduğu hassas işareti kalkacak." +
+          (ilk.hassas_yazar
+            ? " Yazar gönderiyi KENDİSİ de hassas işaretlemiş; o işaret kalır, " +
+              "gönderi yine hassas görünür."
+            : " Gönderi uygulamada normal görünür."),
+      tehlikeli: false,
+      onayMetni: isaretle ? "Hassas işaretle" : "İşareti kaldır",
+      gerekceli: true,
+      calistir: async (gerekce) => {
+        await apiTeleskorGonderiHassas(ilk.gonderi_id, isaretle, gerekce);
+        await load();
+      },
+    });
+  }
+
   function sikayetKapat(s: TeleskorAkisSikayeti) {
     setOnay({
       baslik: "Şikayeti kapat",
@@ -168,6 +199,7 @@ export default function TeleskorAkisClient() {
                 key={anahtar}
                 grup={g}
                 onGonderiSil={() => gonderiSil(g)}
+                onHassas={() => hassasDegistir(g)}
                 onYorumSil={() => yorumSil(g)}
                 onKapat={sikayetKapat}
               />
@@ -180,16 +212,27 @@ export default function TeleskorAkisClient() {
         <TeleskorOnayModal
           baslik={onay.baslik}
           uyari={onay.uyari}
-          alanEtiketi="Not (isteğe bağlı — yalnız kendi kaydın için)"
-          alanIpucu="Boş bırakabilirsin"
-          // Teleskor bu uçlarda gerekçe İSTEMİYOR; alan zorunlu
-          // yapılsaydı sunucunun sormadığı bir şeyi dayatmış olurduk.
-          zorunlu={false}
+          alanEtiketi={
+            onay.gerekceli
+              ? "Gerekçe (zorunlu — denetim kaydına girer)"
+              : "Not (isteğe bağlı — yalnız kendi kaydın için)"
+          }
+          alanIpucu={
+            onay.gerekceli ? "En az 3 karakter" : "Boş bırakabilirsin"
+          }
+          // Silme ve kapatma uçları gerekçe İSTEMİYOR; zorunlu yapılsaydı
+          // sunucunun sormadığı bir şeyi dayatmış olurduk. Hassas işareti
+          // istiyor (en çok 200 karakteri kayda giriyor).
+          zorunlu={onay.gerekceli ?? false}
+          azamiUzunluk={onay.gerekceli ? 200 : 300}
           onayMetni={onay.onayMetni}
           tehlikeli={onay.tehlikeli}
           onKapat={() => setOnay(null)}
-          onOnayla={async () => {
-            await onay.calistir();
+          onOnayla={async (deger) => {
+            if (onay.gerekceli && deger.length < 3) {
+              throw new ApiError(400, "Gerekçe en az 3 karakter olmalı.");
+            }
+            await onay.calistir(deger);
             setOnay(null);
             setHata(null);
           }}
@@ -204,11 +247,13 @@ export default function TeleskorAkisClient() {
 function SikayetKarti({
   grup,
   onGonderiSil,
+  onHassas,
   onYorumSil,
   onKapat,
 }: {
   grup: TeleskorAkisSikayeti[];
   onGonderiSil: () => void;
+  onHassas: () => void;
   onYorumSil: () => void;
   onKapat: (s: TeleskorAkisSikayeti) => void;
 }) {
@@ -275,13 +320,20 @@ function SikayetKarti({
         metin={ilk.gonderi_metni}
         medya={ilk.medya}
         silinmis={gonderiSilinmis}
+        hassasYazar={ilk.hassas_yazar === true}
+        hassasYonetici={ilk.hassas_moderasyon === true}
         // Yorum şikayetinde gönderi SOLGUN: hedef o değil, bağlam.
         vurgulu={!yorumHedefi}
         eylem={
           gonderiSilinmis ? null : (
-            <button className="btn btn-sm btn-danger" onClick={onGonderiSil}>
-              Gönderiyi sil
-            </button>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <button className="btn btn-sm btn-danger" onClick={onGonderiSil}>
+                Gönderiyi sil
+              </button>
+              <button className="btn btn-sm" onClick={onHassas}>
+                {ilk.hassas_moderasyon ? "Hassas işaretini kaldır" : "Hassas işaretle"}
+              </button>
+            </div>
           )
         }
       />
@@ -437,6 +489,8 @@ function Icerik({
   metin,
   medya,
   silinmis,
+  hassasYazar = false,
+  hassasYonetici = false,
   vurgulu,
   eylem,
 }: {
@@ -445,6 +499,10 @@ function Icerik({
   metin: string | null;
   medya?: TeleskorGonderiMedyasi[] | null;
   silinmis: boolean;
+  /** Yazar kendi gönderisini hassas işaretlemiş (panel kaldıramaz). */
+  hassasYazar?: boolean;
+  /** Yönetici hassas işaretlemiş. */
+  hassasYonetici?: boolean;
   vurgulu: boolean;
   eylem: React.ReactNode;
 }) {
@@ -464,6 +522,20 @@ function Icerik({
           {silinmis && (
             <span className="badge" style={{ marginLeft: 8 }}>
               Silinmiş
+            </span>
+          )}
+          {/* İKİ İŞARET AYRI YAZILIYOR: yönetici kendi işaretini kaldırsa
+              da yazarınki kalır ve gönderi hassas görünmeye devam eder —
+              rozet tek olsaydı "kaldırdım ama hâlâ bulanık" sorusu
+              cevapsız kalırdı. */}
+          {hassasYonetici && (
+            <span className="badge" style={{ marginLeft: 8 }}>
+              Hassas (yönetici)
+            </span>
+          )}
+          {hassasYazar && (
+            <span className="badge" style={{ marginLeft: 8 }}>
+              Hassas (yazar)
             </span>
           )}
         </div>
