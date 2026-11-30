@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  apiVeriAlanlar,
   apiVeriEksik,
   apiVeriKayit,
   apiVeriOyuncular,
@@ -31,6 +30,7 @@ import type {
   VeriTeknikDirektor,
   VeriTdUyusmazlik,
 } from "@/lib/types";
+import { govdeKaydirmasiniKilitle } from "@/lib/kaydirma-kilidi";
 
 /**
  * VERİ DÜZELTME MASASI — alan yamaları (motor V96).
@@ -87,12 +87,11 @@ export default function TeleskorVeriClient() {
   const [kayit, setKayit] = useState<VeriKaydi | null>(null);
 
   // --- lig arama (350 ms bekletici; bayat sonuç ekrana basılmıyor) ---
+  // 2 harften kısa aramada liste efektte değil, aramayı değiştiren yerde
+  // boşaltılır (ligAramasiDegisti, ligSec).
   useEffect(() => {
     const q = ligAramasi.trim();
-    if (q.length < 2) {
-      setLigSecenekleri([]);
-      return;
-    }
+    if (q.length < 2) return;
     let iptal = false;
     const z = setTimeout(async () => {
       try {
@@ -108,13 +107,11 @@ export default function TeleskorVeriClient() {
     };
   }, [ligAramasi]);
 
-  // --- takım arama (aynı bekletici kalıbı) ---
+  // --- takım arama (aynı bekletici kalıbı; kısa aramada boşaltma
+  // takimAramasiDegisti ve aramadanTakimAc'ta) ---
   useEffect(() => {
     const q = takimAramasi.trim();
-    if (q.length < 2) {
-      setTakimSecenekleri([]);
-      return;
-    }
+    if (q.length < 2) return;
     let iptal = false;
     const z = setTimeout(async () => {
       try {
@@ -129,6 +126,16 @@ export default function TeleskorVeriClient() {
       clearTimeout(z);
     };
   }, [takimAramasi]);
+
+  function ligAramasiDegisti(deger: string) {
+    setLigAramasi(deger);
+    if (deger.trim().length < 2) setLigSecenekleri([]);
+  }
+
+  function takimAramasiDegisti(deger: string) {
+    setTakimAramasi(deger);
+    if (deger.trim().length < 2) setTakimSecenekleri([]);
+  }
 
   const raporuYukle = useCallback(async (ligId: number) => {
     setYukleniyor(true);
@@ -179,13 +186,12 @@ export default function TeleskorVeriClient() {
       if (e.key === "Escape") kapat();
     };
     window.addEventListener("keydown", onKey);
-    const oncekiOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const kilidiAc = govdeKaydirmasiniKilitle();
     return () => {
       window.removeEventListener("keydown", onKey);
       // Eski değere DÖNÜLÜYOR, boşaltılmıyor: başka bir yer kilidi
       // koymuşsa onu kaldırmış olurduk.
-      document.body.style.overflow = oncekiOverflow;
+      kilidiAc();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [acikTakim]);
@@ -284,7 +290,7 @@ export default function TeleskorVeriClient() {
           className="input"
           placeholder="Takım ara (en az 2 harf) — örn. Sakaryaspor"
           value={takimAramasi}
-          onChange={(e) => setTakimAramasi(e.target.value)}
+          onChange={(e) => takimAramasiDegisti(e.target.value)}
         />
 
         {takimSecenekleri.length > 0 && (
@@ -316,7 +322,7 @@ export default function TeleskorVeriClient() {
           className="input"
           placeholder="Lig ara (en az 2 harf) — örn. 2. Lig"
           value={ligAramasi}
-          onChange={(e) => setLigAramasi(e.target.value)}
+          onChange={(e) => ligAramasiDegisti(e.target.value)}
         />
 
         {ligSecenekleri.length > 0 && (
@@ -820,6 +826,12 @@ function KayitDuzenle({
   );
 }
 
+/** Referans alanının değerindeki kimlik (stadyum, teknik direktör); boş ya da geçersizse null. */
+function alanKimligi(deger: string): number | null {
+  const n = Number(deger);
+  return !deger.trim() || !Number.isInteger(n) || n <= 0 ? null : n;
+}
+
 /**
  * STADYUM SEÇİCİ — `referans` alanların çıplak sayı kutusunu bitiren bileşen.
  *
@@ -858,7 +870,8 @@ function StadyumSecici({
   onYazmayaBasla: () => void;
 }) {
   const [secili, setSecili] = useState<VeriStadyumu | null>(null);
-  const [cozuluyor, setCozuluyor] = useState(false);
+  // Geçerli kimlikle açılınca çözüm efektten hemen başlıyor: true başlar.
+  const [cozuluyor, setCozuluyor] = useState(() => alanKimligi(deger) !== null);
   const [acik, setAcik] = useState(false);
   const [q, setQ] = useState("");
   const [sonuc, setSonuc] = useState<VeriStadyumu[]>([]);
@@ -880,14 +893,18 @@ function StadyumSecici({
 
   // Mevcut değerin adını çöz. `secili` bağımlılığa KONMUYOR: konsaydı her
   // çözümden sonra effect yeniden koşar ve sonsuz istek üretirdi.
+  // Değer değişince ilk yazımlar (geçersizde seçimi sil, geçerlide "çözülüyor")
+  // efekt yerine çizim sırasında; istek ve sonucu efektte.
+  const [oncekiDeger, setOncekiDeger] = useState(deger);
+  if (deger !== oncekiDeger) {
+    setOncekiDeger(deger);
+    if (alanKimligi(deger) === null) setSecili(null);
+    else setCozuluyor(true);
+  }
   useEffect(() => {
-    const n = Number(deger);
-    if (!deger.trim() || !Number.isInteger(n) || n <= 0) {
-      setSecili(null);
-      return;
-    }
+    const n = alanKimligi(deger);
+    if (n === null) return;
     let iptal = false;
-    setCozuluyor(true);
     apiVeriStadyumlar({ ids: [n] })
       .then((liste) => {
         if (!iptal) setSecili(liste[0] ?? null);
@@ -907,16 +924,25 @@ function StadyumSecici({
 
   // Arama: 350 ms bekletici. Her tuşta istek atmak motora gereksiz yük,
   // beklemeden aramak da yazarken ekranı zıplatır.
+  // Arama metni ya da kutunun açıklığı değişince ilk yazımlar (kısa aramada
+  // boşalt, değilse "aranıyor") efekt yerine çizim sırasında.
+  const [oncekiArama, setOncekiArama] = useState({ q, acik });
+  if (oncekiArama.q !== q || oncekiArama.acik !== acik) {
+    setOncekiArama({ q, acik });
+    if (acik) {
+      if (q.trim().length < 2) {
+        setSonuc([]);
+        setAraniyor(false);
+      } else {
+        setAraniyor(true);
+      }
+    }
+  }
   useEffect(() => {
     if (!acik) return;
     const ara = q.trim();
     sonAramaRef.current = ara;
-    if (ara.length < 2) {
-      setSonuc([]);
-      setAraniyor(false);
-      return;
-    }
-    setAraniyor(true);
+    if (ara.length < 2) return;
     const zaman = setTimeout(() => {
       apiVeriStadyumlar({ q: ara })
         .then((liste) => {
@@ -1288,12 +1314,26 @@ function AlanSatiri({
   const [durum, setDurum] = useState<Durum>("");
   const [mesaj, setMesaj] = useState("");
 
-  useEffect(() => {
+  // Sunucudan yeni değer gelince taslak ona eşitlenir. Efekt yerine çizim
+  // sırasında (React'in "prop değişince durumu ayarla" kalıbı).
+  const [oncekiAlan, setOncekiAlan] = useState({
+    yama: alan.yama,
+    deger: alan.deger,
+    gerekce: alan.gerekce,
+    degerAd: alan.degerAd,
+  });
+  if (
+    !Object.is(oncekiAlan.yama, alan.yama) ||
+    !Object.is(oncekiAlan.deger, alan.deger) ||
+    !Object.is(oncekiAlan.gerekce, alan.gerekce) ||
+    !Object.is(oncekiAlan.degerAd, alan.degerAd)
+  ) {
+    setOncekiAlan({ yama: alan.yama, deger: alan.deger, gerekce: alan.gerekce, degerAd: alan.degerAd });
     setDeger(alan.yama ?? alan.deger ?? "");
     setGerekce(alan.gerekce ?? "");
     setUlkeAd(alan.degerAd ?? null);
     setDosya(null);
-  }, [alan.yama, alan.deger, alan.gerekce, alan.degerAd]);
+  }
 
   function dosyaSec(f: File | undefined) {
     yazmayaBasla();
@@ -1655,13 +1695,16 @@ function UlkeSecici({
   const [hata, setHata] = useState("");
   const sonAramaRef = useRef("");
 
+  // Boş aramada liste efektte değil, kutuyu değiştiren yerde boşaltılır.
+  function qDegisti(deger: string) {
+    setQ(deger);
+    if (!deger.trim()) setSonuc([]);
+  }
+
   useEffect(() => {
     const ara = q.trim();
     sonAramaRef.current = ara;
-    if (!ara) {
-      setSonuc([]);
-      return;
-    }
+    if (!ara) return;
     const zaman = setTimeout(() => {
       apiVeriUlkeler({ q: ara })
         .then((liste) => {
@@ -1688,7 +1731,7 @@ function UlkeSecici({
         className="input"
         value={q}
         placeholder={yerTutucu}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={(e) => qDegisti(e.target.value)}
       />
       {q.trim() && (
         <div
@@ -1768,12 +1811,14 @@ function VatandaslikDuzenle({
   // seferinde YENİ nesne. Nesneye bağlansaydı kaydedilmemiş seçim silinirdi
   // (denemede yaşandı: fotoğraf yüklenince seçilen ülke kayboldu, ardından
   // boş liste kaydedildi). İçerik değişince sıfırlanıyor.
+  // Efekt yerine çizim sırasında (React'in "prop değişince durumu ayarla" kalıbı).
   const durumAnahtari = JSON.stringify(durum);
-  useEffect(() => {
+  const [oncekiDurumAnahtari, setOncekiDurumAnahtari] = useState(durumAnahtari);
+  if (durumAnahtari !== oncekiDurumAnahtari) {
+    setOncekiDurumAnahtari(durumAnahtari);
     setListe(durum.duzeltme ?? durum.saglayici);
     setGerekce(durum.gerekce ?? "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [durumAnahtari]);
+  }
 
   const adlar = (l: VeriUlkesi[]) =>
     l.length === 0 ? "yok" : l.map((u) => u.ad ?? `#${u.id}`).join(", ");
@@ -1969,12 +2014,15 @@ function TeknikDirektorSecici({
   const [ekleniyor, setEkleniyor] = useState(false);
 
   // Mevcut değerin künyesi (TD sayfasındaki takımı, son kulübesi).
+  // Geçersiz değerde seçimi silmek efekt yerine çizim sırasında; istek efektte.
+  const [oncekiDeger, setOncekiDeger] = useState(deger);
+  if (deger !== oncekiDeger) {
+    setOncekiDeger(deger);
+    if (alanKimligi(deger) === null) setSecili(null);
+  }
   useEffect(() => {
-    const n = Number(deger);
-    if (!deger.trim() || !Number.isInteger(n) || n <= 0) {
-      setSecili(null);
-      return;
-    }
+    const n = alanKimligi(deger);
+    if (n === null) return;
     let iptal = false;
     apiVeriTeknikDirektorler({ ids: [n] })
       .then((l) => {
@@ -1988,15 +2036,22 @@ function TeknikDirektorSecici({
     };
   }, [deger]);
 
+  // Arama metni değişince ilk yazımlar (kısa aramada boşalt, değilse
+  // "aranıyor") efekt yerine çizim sırasında; istek efektte.
+  const [oncekiQ, setOncekiQ] = useState(q);
+  if (q !== oncekiQ) {
+    setOncekiQ(q);
+    if (q.trim().length < 2) {
+      setSonuc([]);
+      setAraniyor(false);
+    } else {
+      setAraniyor(true);
+    }
+  }
   useEffect(() => {
     const ara = q.trim();
     sonAramaRef.current = ara;
-    if (ara.length < 2) {
-      setSonuc([]);
-      setAraniyor(false);
-      return;
-    }
-    setAraniyor(true);
+    if (ara.length < 2) return;
     const zaman = setTimeout(() => {
       apiVeriTeknikDirektorler({ q: ara })
         .then((l) => {

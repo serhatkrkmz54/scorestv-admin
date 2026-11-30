@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { apiLogin, ApiError } from "@/lib/api-client";
 
@@ -8,29 +8,35 @@ import { apiLogin, ApiError } from "@/lib/api-client";
 // "Tekrar hoş geldin" kartı. ŞİFRE asla saklanmaz.
 const LAST_EMAIL_KEY = "tsk_panel_son_hesap";
 
+// Kayıt sunucuda ve hidrasyonda yok (null), istemcide localStorage'dan —
+// `useSyncExternalStore` hidrasyondan sonra kendisi yeniden çizer; efekt
+// içinde setState yok. Bu sayfada kayıt yalnız girişte (sayfadan çıkarken)
+// ya da "unut"ta değişiyor; dinlenecek değişiklik yok.
+const kayitDinlemesiYok = () => () => {};
+function kayitliHesap(): string | null {
+  try {
+    return localStorage.getItem(LAST_EMAIL_KEY) || null;
+  } catch {
+    return null; // localStorage kapalı/erişilemez olabilir — sorun değil
+  }
+}
+
 export default function LoginForm({ next }: { next: string }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const kayitli = useSyncExternalStore(kayitDinlemesiYok, kayitliHesap, () => null);
+  // Kullanıcı alana dokunana (ya da "unut"/"başka hesap" diyene) kadar e-posta
+  // kayıttaki hesap; eskiden de mount'ta kayıt alana yazılıyordu.
+  const [yazilanEmail, setEmail] = useState<string | null>(null);
+  const email = yazilanEmail ?? kayitli ?? "";
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // Hatırlanan hesap (varsa) → "Tekrar hoş geldin" görünümü.
-  const [rememberedEmail, setRememberedEmail] = useState<string | null>(null);
-  const [returning, setReturning] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(LAST_EMAIL_KEY);
-      if (saved) {
-        setRememberedEmail(saved);
-        setEmail(saved);
-        setReturning(true);
-      }
-    } catch {
-      /* localStorage kapalı/erişilemez olabilir — sorun değil */
-    }
-  }, []);
+  const [unutuldu, setUnutuldu] = useState(false);
+  const [baskaHesap, setBaskaHesap] = useState(false);
+  const rememberedEmail = unutuldu ? null : kayitli;
+  const returning = !!rememberedEmail && !baskaHesap;
 
   function forgetAccount() {
     try {
@@ -38,14 +44,13 @@ export default function LoginForm({ next }: { next: string }) {
     } catch {
       /* yok say */
     }
-    setRememberedEmail(null);
-    setReturning(false);
+    setUnutuldu(true);
     setEmail("");
     setPassword("");
   }
 
   function useDifferent() {
-    setReturning(false);
+    setBaskaHesap(true);
     setEmail("");
     setPassword("");
   }

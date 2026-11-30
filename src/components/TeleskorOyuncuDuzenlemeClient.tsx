@@ -153,11 +153,16 @@ function TakimSecici({
   const [sonuc, setSonuc] = useState<KadroTakimBulgusu[]>([]);
   const [araniyor, setAraniyor] = useState(false);
 
+  // Seçim varken ya da metin kısayken sonuçlar boşalır. Eskiden efektteydi;
+  // aynı koşul çizim sırasında, metin ya da seçim değişince (önceki değerler izleniyor).
+  const [onceki, setOnceki] = useState({ q, deger });
+  if (onceki.q !== q || onceki.deger !== deger) {
+    setOnceki({ q, deger });
+    if (deger || q.trim().length < 2) setSonuc([]);
+  }
+
   useEffect(() => {
-    if (deger || q.trim().length < 2) {
-      setSonuc([]);
-      return;
-    }
+    if (deger || q.trim().length < 2) return;
     let iptal = false;
     const t = setTimeout(async () => {
       setAraniyor(true);
@@ -278,19 +283,31 @@ function Basarilar({ oyuncuId, bildir }: { oyuncuId: number; bildir: (m: string)
   const [gerekce, setGerekce] = useState("");
   const [gonderiliyor, setGonderiliyor] = useState(false);
 
-  useEffect(() => {
+  // Oyuncu değişince eski veri ve açık form sıfırlanır. Eskiden efektteydi;
+  // aynısı çizim sırasında (önceki kimlik izleniyor). İstek efektte kalıyor.
+  const [oncekiOyuncu, setOncekiOyuncu] = useState(oyuncuId);
+  if (oyuncuId !== oncekiOyuncu) {
+    setOncekiOyuncu(oyuncuId);
     setDurum(null);
     setForm(null);
+  }
+
+  useEffect(() => {
     apiOyuncuOduller(oyuncuId)
       .then(setDurum)
       .catch((e) => setHata(hataMetni(e, "Başarılar alınamadı.")));
   }, [oyuncuId]);
 
+  // Ödül seçiliyken ya da metin kısayken sonuçlar boşalır (eskiden efektte;
+  // aynı koşul çizim sırasında, metin ya da seçim değişince).
+  const [oncekiArama, setOncekiArama] = useState({ odulQ, odul });
+  if (oncekiArama.odulQ !== odulQ || oncekiArama.odul !== odul) {
+    setOncekiArama({ odulQ, odul });
+    if (odul || odulQ.trim().length < 2) setOdulSonuc([]);
+  }
+
   useEffect(() => {
-    if (odul || odulQ.trim().length < 2) {
-      setOdulSonuc([]);
-      return;
-    }
+    if (odul || odulQ.trim().length < 2) return;
     let iptal = false;
     const t = setTimeout(() => {
       apiOyuncuOdulAra(odulQ)
@@ -567,9 +584,16 @@ function Transferler({ oyuncuId, bildir }: { oyuncuId: number; bildir: (m: strin
   const [gerekce, setGerekce] = useState("");
   const [gonderiliyor, setGonderiliyor] = useState(false);
 
-  useEffect(() => {
+  // Oyuncu değişince eski veri ve açık form sıfırlanır. Eskiden efektteydi;
+  // aynısı çizim sırasında (önceki kimlik izleniyor). İstek efektte kalıyor.
+  const [oncekiOyuncu, setOncekiOyuncu] = useState(oyuncuId);
+  if (oyuncuId !== oncekiOyuncu) {
+    setOncekiOyuncu(oyuncuId);
     setDurum(null);
     setForm(null);
+  }
+
+  useEffect(() => {
     apiOyuncuTransferler(oyuncuId)
       .then(setDurum)
       .catch((e) => setHata(hataMetni(e, "Transferler alınamadı.")));
@@ -830,20 +854,32 @@ function Sakatliklar({ oyuncuId, bildir }: { oyuncuId: number; bildir: (m: strin
   const [gerekce, setGerekce] = useState("");
   const [gonderiliyor, setGonderiliyor] = useState(false);
 
-  useEffect(() => {
+  // Oyuncu değişince eski veri ve açık form sıfırlanır. Eskiden efektteydi;
+  // aynısı çizim sırasında (önceki kimlik izleniyor). İstek efektte kalıyor.
+  const [oncekiOyuncu, setOncekiOyuncu] = useState(oyuncuId);
+  if (oyuncuId !== oncekiOyuncu) {
+    setOncekiOyuncu(oyuncuId);
     setDurum(null);
     setForm(null);
+  }
+
+  useEffect(() => {
     apiOyuncuSakatliklar(oyuncuId)
       .then(setDurum)
       .catch((e) => setHata(hataMetni(e, "Sakatlıklar alınamadı.")));
     apiOyuncuSakatlikTurleri().then(setTurler).catch(() => setTurler([]));
   }, [oyuncuId]);
 
+  // Sebep seçiliyken ya da metin kısayken sonuçlar boşalır (eskiden efektte;
+  // aynı koşul çizim sırasında, metin ya da seçim değişince).
+  const [oncekiArama, setOncekiArama] = useState({ sebepQ, sebep });
+  if (oncekiArama.sebepQ !== sebepQ || oncekiArama.sebep !== sebep) {
+    setOncekiArama({ sebepQ, sebep });
+    if (sebep || sebepQ.trim().length < 2) setSebepSonuc([]);
+  }
+
   useEffect(() => {
-    if (sebep || sebepQ.trim().length < 2) {
-      setSebepSonuc([]);
-      return;
-    }
+    if (sebep || sebepQ.trim().length < 2) return;
     let iptal = false;
     const t = setTimeout(() => {
       apiOyuncuSakatlikSebepAra(sebepQ)
@@ -1157,11 +1193,15 @@ function sezonOzeti(d: Record<string, number>): string {
 function LigSecici({ deger, degisti }: { deger: OyuncuDuzeltmeLig | null; degisti: (l: OyuncuDuzeltmeLig | null) => void }) {
   const [q, setQ] = useState("");
   const [sonuc, setSonuc] = useState<OyuncuDuzeltmeLig[]>([]);
+  // Seçim varken ya da metin kısayken sonuçlar boşalır (eskiden efektte;
+  // aynı koşul çizim sırasında, metin ya da seçim değişince).
+  const [onceki, setOnceki] = useState({ q, deger });
+  if (onceki.q !== q || onceki.deger !== deger) {
+    setOnceki({ q, deger });
+    if (deger || q.trim().length < 2) setSonuc([]);
+  }
   useEffect(() => {
-    if (deger || q.trim().length < 2) {
-      setSonuc([]);
-      return;
-    }
+    if (deger || q.trim().length < 2) return;
     let iptal = false;
     const t = setTimeout(() => {
       apiOyuncuLigAra(q)
@@ -1226,21 +1266,35 @@ function SezonIstatistikleri({ oyuncuId, bildir }: { oyuncuId: number; bildir: (
   const [gerekce, setGerekce] = useState("");
   const [gonderiliyor, setGonderiliyor] = useState(false);
 
-  useEffect(() => {
+  // Oyuncu değişince eski veri ve açık form sıfırlanır. Eskiden efektteydi;
+  // aynısı çizim sırasında (önceki kimlik izleniyor). İstek efektte kalıyor.
+  const [oncekiOyuncu, setOncekiOyuncu] = useState(oyuncuId);
+  if (oyuncuId !== oncekiOyuncu) {
+    setOncekiOyuncu(oyuncuId);
     setDurum(null);
     setForm(null);
+  }
+
+  useEffect(() => {
     apiOyuncuSezonlar(oyuncuId)
       .then(setDurum)
       .catch((e) => setHata(hataMetni(e, "Sezon istatistikleri alınamadı.")));
     apiOyuncuSezonKalemleri().then(setKalemler).catch(() => setKalemler([]));
   }, [oyuncuId]);
 
-  useEffect(() => {
+  // Lig ya da düzeltilen kaynak satırı değişince sezon seçimi sıfırlanır,
+  // ligsiz/kaynaklı formda liste boşalır. Eskiden efektteydi; aynısı çizim
+  // sırasında (önceki değerler izleniyor). Ligin sezon isteği efektte kalıyor.
+  const formKaynagi = form?.kaynak;
+  const [oncekiLig, setOncekiLig] = useState({ lig, formKaynagi });
+  if (oncekiLig.lig !== lig || oncekiLig.formKaynagi !== formKaynagi) {
+    setOncekiLig({ lig, formKaynagi });
     setSezonId("");
-    if (!lig || form?.kaynak) {
-      setLigSezonlari([]);
-      return;
-    }
+    if (!lig || formKaynagi) setLigSezonlari([]);
+  }
+
+  useEffect(() => {
+    if (!lig || form?.kaynak) return;
     let iptal = false;
     apiOyuncuLigSezonlari(lig.id)
       .then((r) => !iptal && setLigSezonlari(r))
@@ -1382,7 +1436,7 @@ function SezonIstatistikleri({ oyuncuId, bildir }: { oyuncuId: number; bildir: (
       {hata && <div className="alert alert-error">{hata}</div>}
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
         Elle sezon satırı yalnız oyuncu sayfasının İstatistikler ve Kariyer bölümünde görünür; lig istatistik
-        listelerine, gol krallığına ve karşılaştırma yüzdeliklerine girmez. Sezon bizde kayıtlı değilse (ör. 90'lar)
+        listelerine, gol krallığına ve karşılaştırma yüzdeliklerine girmez. Sezon bizde kayıtlı değilse (ör. 90&apos;lar)
         sezonu yazmanız yeterli.
       </p>
 
@@ -1551,9 +1605,16 @@ function GenelBakis({ oyuncuId, bildir }: { oyuncuId: number; bildir: (m: string
     setGerekce("");
   }
 
-  useEffect(() => {
+  // Oyuncu değişince eski metin ve hata sıfırlanır. Eskiden efektteydi;
+  // aynısı çizim sırasında (önceki kimlik izleniyor). İstek efektte kalıyor.
+  const [oncekiOyuncu, setOncekiOyuncu] = useState(oyuncuId);
+  if (oyuncuId !== oncekiOyuncu) {
+    setOncekiOyuncu(oyuncuId);
     setDurum(null);
     setHata("");
+  }
+
+  useEffect(() => {
     apiOyuncuBiyografi(oyuncuId)
       .then(yukle)
       .catch((e) => setHata(hataMetni(e, "Genel bakış metni alınamadı.")));
@@ -1687,11 +1748,15 @@ export default function TeleskorOyuncuDuzenlemeClient() {
     }
   }, []);
 
+  // Kısa metinde sonuçların boşaltılması kutunun olayında (`aramaDegisti`;
+  // kutuyu boşaltan `sec` sonuçları zaten siliyor). Efektte yalnız istek.
+  function aramaDegisti(yeni: string) {
+    setQ(yeni);
+    if (yeni.trim().length < 2) setSonuc([]);
+  }
+
   useEffect(() => {
-    if (q.trim().length < 2) {
-      setSonuc([]);
-      return;
-    }
+    if (q.trim().length < 2) return;
     let iptal = false;
     const t = setTimeout(async () => {
       setAraniyor(true);
@@ -1731,13 +1796,13 @@ export default function TeleskorOyuncuDuzenlemeClient() {
         <div className="card-title">Oyuncu Profili</div>
         <p className="muted" style={{ fontSize: 13, marginTop: 6 }}>
           Oyuncu sayfasının genel bakış metnini yazın; eksik başarıları, transferleri, sakatlıkları ve sezon istatistiklerini tamamlayın. Elle girilenler uygulamada
-          ve web'de oyuncu sayfasına hemen yansır, sonraki veri güncellemesi silmez. Kaynağın yanlış
+          ve web&apos;de oyuncu sayfasına hemen yansır, sonraki veri güncellemesi silmez. Kaynağın yanlış
           satırını gizleyebilir ya da düzeltebilirsiniz. Doğum tarihi, boy, mevki ve fotoğraf için
           Veri Düzeltme sayfasını kullanın.
         </p>
         <label style={{ display: "block", marginTop: 10 }}>
           <div className="label">Oyuncu ara</div>
-          <input className="input" placeholder="ör. Sergen Yalçın" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input" placeholder="ör. Sergen Yalçın" value={q} onChange={(e) => aramaDegisti(e.target.value)} />
         </label>
         {araniyor && <div className="cell-sub">Aranıyor…</div>}
         {sonuc.length > 0 && (

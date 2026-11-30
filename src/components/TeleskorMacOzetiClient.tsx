@@ -581,9 +581,11 @@ export default function TeleskorMacOzetiClient() {
               )}
               {uretimler[String(m.id)]?.durum === "BITTI" && (
                 <div className="hint">
-                  Nabız videosu üretildi ({uretimler[String(m.id)]?.sureSn ?? "?"} sn), Taraftar Nabzı'nda yayında ·{" "}
+                  Nabız videosu üretildi ({uretimler[String(m.id)]?.sureSn ?? "?"}
+                  {/* Dizgi: JSX metninde &apos; olunca derleyici baştaki boşluğu yutuyor. */}
+                  {" sn), Taraftar Nabzı'nda yayında · "}
                   <a href={uretimler[String(m.id)]?.adres ?? "#"} target="_blank" rel="noreferrer" style={{ color: "var(--brand)" }}>
-                    mp4'ü aç
+                    mp4&apos;ü aç
                   </a>
                 </div>
               )}

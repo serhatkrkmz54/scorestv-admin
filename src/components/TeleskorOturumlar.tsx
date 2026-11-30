@@ -61,14 +61,20 @@ export default function TeleskorOturumlar({
   const [veri, setVeri] = useState<TeleskorOturumOzeti | null>(null);
   const [hata, setHata] = useState<string | null>(null);
 
-  const yukle = useCallback(async () => {
-    try {
-      setVeri(await apiTeleskorOturumlar(userId));
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Oturumlar alınamadı.");
-    }
-  }, [userId]);
+  // Durum yazımları yalnız söz geri çağrılarında: efektten çağrılabilsin.
+  const yukle = useCallback(
+    () =>
+      apiTeleskorOturumlar(userId).then(
+        (y) => {
+          setVeri(y);
+          setHata(null);
+        },
+        (e) => {
+          setHata(e instanceof ApiError ? e.message : "Oturumlar alınamadı.");
+        },
+      ),
+    [userId],
+  );
 
   useEffect(() => {
     yukle();

@@ -36,21 +36,25 @@ export default function TeleskorAyarlarClient() {
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
 
-  const yukle = useCallback(async () => {
-    setYukleniyor(true);
-    setHata(null);
-    try {
-      const y = await apiTeleskorUygulamaAyarlari();
-      setListe(y);
-      const t: Record<string, string> = {};
-      for (const a of y) t[a.anahtar] = a.deger;
-      setTaslak(t);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Ayarlar okunamadı.");
-    } finally {
-      setYukleniyor(false);
-    }
-  }, []);
+  // Yalnız açılışta efektten çağrılır: yükleniyor zaten true, hata zaten null
+  // başlıyor; durum yazımları söz zincirinin geri çağrılarında.
+  const yukle = useCallback(
+    () =>
+      apiTeleskorUygulamaAyarlari()
+        .then(
+          (y) => {
+            setListe(y);
+            const t: Record<string, string> = {};
+            for (const a of y) t[a.anahtar] = a.deger;
+            setTaslak(t);
+          },
+          (e) => {
+            setHata(e instanceof ApiError ? e.message : "Ayarlar okunamadı.");
+          },
+        )
+        .finally(() => setYukleniyor(false)),
+    [],
+  );
 
   useEffect(() => {
     void yukle();
@@ -115,10 +119,13 @@ export default function TeleskorAyarlarClient() {
           <div className="card-title">Uygulama ayarları</div>
           <div className="muted" style={{ fontSize: 13 }}>
             Buradaki her anahtar <b>kaydedildiği an</b> ve <b>mağazadaki bütün
-            sürümlerde</b> geçerli olur; uygulama ya da sunucu yeniden
-            başlatılmaz. "Varsayılan" sütunu api-1'in .env değeridir;
-            "Varsayılana dön" panel satırını siler ve o değer geri gelir.
-            Yalnız <b>Uygulama</b> grubundaki zorunlu sürüm, bakım, şerit ve
+            sürümlerde</b>
+            {/* Düz metin dizgisi: aynı metin JSX içinde &quot; ile yazılınca
+                derleyici </b>'den sonraki boşluğu yutuyordu. */}
+            {" geçerli olur; uygulama ya da sunucu yeniden başlatılmaz. " +
+              "\"Varsayılan\" sütunu api-1'in .env değeridir; " +
+              "\"Varsayılana dön\" panel satırını siler ve o değer geri gelir. Yalnız "}
+            <b>Uygulama</b> grubundaki zorunlu sürüm, bakım, şerit ve
             sekme anahtarları uygulamanın 1.0.76 ve sonrasında okunur.
           </div>
         </div>

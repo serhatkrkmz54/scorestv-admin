@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Moon, Sun, Monitor } from "lucide-react";
 import {
   getThemePref,
@@ -20,12 +20,16 @@ const OPTIONS: { value: ThemePref; label: string; icon: typeof Sun }[] = [
  * localStorage'da (tsk.theme) saklanır ve <html data-theme> üzerine canlı
  * uygulanır. Sayfa yüklenirken flash'ı önleyen script layout.tsx <head>'inde.
  */
-export default function ThemeSection() {
-  const [value, setValue] = useState<ThemePref>("light");
+// Kayıtlı tercih localStorage'da; sunucuda ve hidrasyonda varsayılan ("light"),
+// istemcide kayıt (`useSyncExternalStore` yeniden çizer — efektte setState yok).
+// Kayıt yalnız bu bileşenin `choose`'unda değişiyor; dinlenecek değişiklik yok.
+const kayitDinlemesiYok = () => () => {};
+const sunucuTercihi = (): ThemePref => "light";
 
-  useEffect(() => {
-    setValue(getThemePref());
-  }, []);
+export default function ThemeSection() {
+  const kayitli = useSyncExternalStore(kayitDinlemesiYok, getThemePref, sunucuTercihi);
+  const [secilen, setValue] = useState<ThemePref | null>(null);
+  const value = secilen ?? kayitli;
 
   // "Sistem" seçiliyken OS teması değişirse canlı takip et.
   useEffect(() => {

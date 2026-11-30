@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ExternalLink, LogOut, Menu } from "lucide-react";
 import { useMobilMenu } from "@/components/MobilMenu";
@@ -38,6 +38,16 @@ const BASLIKLAR: [string, string][] = [
   ["/settings", "Panel Ayarları"],
 ];
 
+// SAAT bir dış kaynak: saniyede bir uyarılan abonelik, anlık değer saniyeye
+// yuvarlanmış zaman (aynı saniyede aynı değer — React'in istediği kararlılık).
+// Sunucuda ve hidrasyonda null; efekt içinde setState yok.
+function saatAbone(uyar: () => void) {
+  const id = setInterval(uyar, 1000);
+  return () => clearInterval(id);
+}
+const saatSaniyesi = () => Math.floor(Date.now() / 1000);
+const sunucudaSaatYok = () => null;
+
 function pageTitle(pathname: string): string {
   const bulunan = BASLIKLAR.find(([onek]) => pathname === onek || pathname.startsWith(onek + "/"));
   return bulunan ? bulunan[1] : "Yönetim Paneli";
@@ -50,13 +60,9 @@ export default function Topbar({ user }: { user: AppUser }) {
   const menu = useMobilMenu();
 
   // Canlı tarih & saat (topbar ortası). SSR/hydration uyuşmazlığı olmasın diye
-  // başlangıçta null; mount sonrası saniyede bir güncellenir.
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => {
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
+  // sunucuda null; istemcide saniyede bir güncellenir.
+  const saniye = useSyncExternalStore(saatAbone, saatSaniyesi, sunucudaSaatYok);
+  const now = saniye === null ? null : new Date(saniye * 1000);
 
   const title = pageTitle(pathname);
   const roleBadge = ROL_ADI[user.role] ?? user.role;

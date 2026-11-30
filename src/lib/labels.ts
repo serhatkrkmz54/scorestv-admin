@@ -1,5 +1,5 @@
 // Backend enum'ları için Türkçe etiketler + sabit seçenek listeleri.
-import type { NewsCategory, NewsStatus } from "./types";
+import type { NewsCategory } from "./types";
 
 export const CATEGORY_LABELS: Record<NewsCategory, string> = {
   TRANSFER: "Transfer",

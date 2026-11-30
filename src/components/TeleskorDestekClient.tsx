@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   apiTeleskorDestekListe,
   apiTeleskorDestekYazisma,
@@ -116,10 +116,27 @@ function cihazMetni(t: {
   return parcalar.length ? parcalar.join(" · ") : null;
 }
 
+/**
+ * Üye kartından gelen bağlantının (?talep=ID) talebi; yoksa ya da bozuksa null.
+ * Adres bu sayfa açıkken değişmiyor (başka arama dizesi = sayfa yeniden
+ * kurulur), abonelik bu yüzden boş; sunucuda null.
+ */
+function urlTalebi(): number | null {
+  const talep = Number(new URLSearchParams(window.location.search).get("talep"));
+  return Number.isInteger(talep) && talep > 0 ? talep : null;
+}
+const abonelikYok = () => () => {};
+const sunucudaTalepYok = () => null;
+
 export default function TeleskorDestekClient() {
   const [talepler, setTalepler] = useState<TeleskorDestekTalebi[]>([]);
   const [secili, setSecili] = useState<TeleskorDestekYazismasi | null>(null);
-  const [seciliId, setSeciliId] = useState<number | null>(null);
+  // Seçili talep: son tıklanan, henüz tıklanmadıysa adresteki ?talep.
+  // Eskiden açılış efekti adresteki kimliği state'e yazıyordu; tıklanan hiç
+  // boşalmadığı için türetme aynı sonucu veriyor.
+  const [tiklananId, setTiklananId] = useState<number | null>(null);
+  const adrestekiTalep = useSyncExternalStore(abonelikYok, urlTalebi, sunucudaTalepYok);
+  const seciliId = tiklananId ?? adrestekiTalep;
   const [durumSuzgeci, setDurumSuzgeci] = useState<string>("");
   const [cevap, setCevap] = useState("");
   const [loading, setLoading] = useState(true);
@@ -146,49 +163,70 @@ export default function TeleskorDestekClient() {
   /** Gönderiyle AYNI sınır — aynı kavramın iki ekranda farklı davranmaması için. */
   const EN_FAZLA_EK = 4;
 
-  const load = useCallback(async () => {
+  // "Yükleniyor"u açan yazım burada değil: açılışta loading zaten true,
+  // süzgeç değişince onChange'de, elle tazelemede yenile()'de açılıyor.
+  const load = useCallback(
+    () =>
+      apiTeleskorDestekListe(durumSuzgeci || undefined, 100)
+        .then(
+          (y) => {
+            setTalepler(y);
+            setHata(null);
+          },
+          (e) => {
+            setHata(e instanceof ApiError ? e.message : "Liste alınamadı.");
+          },
+        )
+        .finally(() => setLoading(false)),
+    [durumSuzgeci],
+  );
+
+  const yenile = useCallback(() => {
     setLoading(true);
-    try {
-      setTalepler(await apiTeleskorDestekListe(durumSuzgeci || undefined, 100));
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Liste alınamadı.");
-    } finally {
-      setLoading(false);
-    }
-  }, [durumSuzgeci]);
+    return load();
+  }, [load]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  /** Yazışmayı okur; durum yazımları yalnız söz geri çağrılarında. */
+  const yazismaYukle = useCallback(
+    (id: number) =>
+      apiTeleskorDestekYazisma(id).then(
+        (y) => {
+          setSecili(y);
+          setHata(null);
+          // Açmak "yönetici okudu" damgası atıyor; listedeki rozet düşsün.
+          return yenile();
+        },
+        (e) => {
+          setHata(e instanceof ApiError ? e.message : "Yazışma alınamadı.");
+        },
+      ),
+    [yenile],
+  );
+
   const ac = useCallback(
-    async (id: number) => {
-      setSeciliId(id);
+    (id: number) => {
+      setTiklananId(id);
       setCevap("");
       // EKLER DE SIFIRLANIYOR: başka bir talebe geçilince yüklenmiş
       // dosyalar orada durursa yanlış yazışmaya iliştirilirdi. Sunucuda
       // iliştirilmemiş dosya bir gün sonra kendiliğinden temizleniyor.
       setEkler([]);
-      try {
-        setSecili(await apiTeleskorDestekYazisma(id));
-        setHata(null);
-        // Açmak "yönetici okudu" damgası atıyor; listedeki rozet düşsün.
-        await load();
-      } catch (e) {
-        setHata(e instanceof ApiError ? e.message : "Yazışma alınamadı.");
-      }
+      return yazismaYukle(id);
     },
-    [load],
+    [yazismaYukle],
   );
 
   // Üye kartından gelen bağlantı (?talep=ID): o talep doğrudan açılır.
   // useSearchParams yerine window: sayfa dinamik, Suspense sınırı gerekmez.
+  // Seçim adresten türetiliyor (seciliId); cevap ve ekler açılışta zaten boş.
   useEffect(() => {
-    const talep = Number(new URLSearchParams(window.location.search).get("talep"));
-    if (Number.isInteger(talep) && talep > 0) void ac(talep);
+    if (adrestekiTalep !== null) void yazismaYukle(adrestekiTalep);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [adrestekiTalep]);
 
   async function gonder() {
     if (!seciliId || !cevap.trim() || busy || ekYukleniyor > 0) return;
@@ -204,7 +242,7 @@ export default function TeleskorDestekClient() {
       setCevap("");
       setEkler([]);
       setHata(null);
-      await load();
+      await yenile();
     } catch (e) {
       setHata(e instanceof ApiError ? e.message : "Cevap gönderilemedi.");
     } finally {
@@ -272,14 +310,19 @@ export default function TeleskorDestekClient() {
           <select
             className="select"
             value={durumSuzgeci}
-            onChange={(e) => setDurumSuzgeci(e.target.value)}
+            onChange={(e) => {
+              // Süzgeç değişince liste efektten yeniden okunur; "Yükleniyor"
+              // eskiden load()'un başında açılıyordu, artık burada.
+              if (e.target.value !== durumSuzgeci) setLoading(true);
+              setDurumSuzgeci(e.target.value);
+            }}
           >
             <option value="">Açık olanlar</option>
             <option value="ACIK">Bekleyen</option>
             <option value="CEVAPLANDI">Cevaplanmış</option>
             <option value="KAPALI">Kapanmış</option>
           </select>
-          <button className="btn" disabled={loading} onClick={() => void load()}>
+          <button className="btn" disabled={loading} onClick={() => void yenile()}>
             {loading ? "Yükleniyor…" : "Yenile"}
           </button>
         </div>

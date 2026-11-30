@@ -47,14 +47,29 @@ export default function SayfaBasliklariKarti({
   const [liste, setListe] = useState<SayfaMetaListesi | null>(null);
   const [listeHata, setListeHata] = useState<string | null>(null);
 
-  const listeYukle = useCallback(async (aranan: string, s: number) => {
+  // Durum yazımları yalnız söz geri çağrılarında (efektten çağrılıyor). İlk yüklemede
+  // listeHata zaten null; elle aramada listeYenile, sayfa düğmelerinde sayfaDegistir temizler.
+  const listeYukle = useCallback(
+    (aranan: string, s: number) =>
+      apiSayfaMetaListe(aranan, s).then(
+        (l) => setListe(l),
+        (e) => setListeHata(hataMetni(e, "Liste alınamadı.")),
+      ),
+    [],
+  );
+
+  const listeYenile = useCallback(
+    (aranan: string, s: number) => {
+      setListeHata(null);
+      return listeYukle(aranan, s);
+    },
+    [listeYukle],
+  );
+
+  function sayfaDegistir(fark: number) {
+    setSayfa((s) => s + fark);
     setListeHata(null);
-    try {
-      setListe(await apiSayfaMetaListe(aranan, s));
-    } catch (e) {
-      setListeHata(hataMetni(e, "Liste alınamadı."));
-    }
-  }, []);
+  }
 
   useEffect(() => {
     void listeYukle(q, sayfa);
@@ -126,7 +141,7 @@ export default function SayfaBasliklariKarti({
       await apiSayfaMetaYaz({ yol, baslik: baslik.trim(), aciklama: aciklama.trim(), not: not.trim() });
       bildir(`${yol}: başlık/açıklama kaydedildi; sayfada birkaç saniye içinde.`);
       setSayfa(0);
-      await listeYukle(q, 0);
+      await listeYenile(q, 0);
     } catch (e) {
       setHata(hataMetni(e, "Kaydedilemedi."));
     } finally {
@@ -144,7 +159,7 @@ export default function SayfaBasliklariKarti({
         setAciklama("");
         setNot("");
       }
-      await listeYukle(q, sayfa);
+      await listeYenile(q, sayfa);
     } catch (e) {
       setListeHata(hataMetni(e, "Kaldırılamadı."));
     }
@@ -283,7 +298,7 @@ export default function SayfaBasliklariKarti({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     setSayfa(0);
-                    void listeYukle(q, 0);
+                    void listeYenile(q, 0);
                   }
                 }}
               />
@@ -293,7 +308,7 @@ export default function SayfaBasliklariKarti({
                 className="btn"
                 onClick={() => {
                   setSayfa(0);
-                  void listeYukle(q, 0);
+                  void listeYenile(q, 0);
                 }}
               >
                 Ara
@@ -367,10 +382,10 @@ export default function SayfaBasliklariKarti({
             </div>
           )}
           <div className="sh-dugmeler" style={{ marginTop: 12 }}>
-            <button className="btn btn-sm" disabled={sayfa === 0} onClick={() => setSayfa((s) => s - 1)}>
+            <button className="btn btn-sm" disabled={sayfa === 0} onClick={() => sayfaDegistir(-1)}>
               Daha yeni
             </button>
-            <button className="btn btn-sm" disabled={!liste?.dahaVar} onClick={() => setSayfa((s) => s + 1)}>
+            <button className="btn btn-sm" disabled={!liste?.dahaVar} onClick={() => sayfaDegistir(1)}>
               Daha eski
             </button>
           </div>

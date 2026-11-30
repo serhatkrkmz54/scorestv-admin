@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef, useSyncExternalStore } from "react";
 import {
   apiTeleskorUsers,
   apiTeleskorUser,
@@ -100,6 +100,13 @@ type SuzgecAnahtari = (typeof SUZGEC_ALANLARI)[number]["anahtar"];
 type Suzgec = Record<SuzgecAnahtari, string>;
 const SUZGEC_ANAHTARLARI = SUZGEC_ALANLARI.map((a) => a.anahtar);
 const BOS_SUZGEC = Object.fromEntries(SUZGEC_ANAHTARLARI.map((k) => [k, ""])) as Suzgec;
+
+// Adres çubuğunun arama dizesi: sunucuda ve hidrasyonda null, istemcide
+// window'dan (`useSyncExternalStore` hidrasyondan sonra kendisi yeniden çizer).
+// Dinleme yok: dize yalnız süzgeçler okunana kadar kullanılıyor.
+const adresDinlemesiYok = () => () => {};
+const adresSorgusu = () => window.location.search;
+const sunucudaAdresYok = () => null;
 
 /**
  * Telepuan hareket türlerinin Türkçesi.
@@ -383,29 +390,41 @@ export default function TeleskorUsersClient() {
 
   // Süzgeç hızlı değişince geç gelen ESKİ yanıt yenisinin üstüne yazmasın.
   const istekNo = useRef(0);
-  const load = useCallback(async () => {
+  // Durum yazımları yalnız söz geri çağrılarında (efektten çağrılıyor). "Yükleniyor"u
+  // açan yazım burada değil: açılışta loading zaten true, ölçüt değişince aşağıda
+  // çizim sırasında, işlemlerden sonraki tazelemede yenile()'de açılıyor.
+  const load = useCallback(() => {
     // Adres çubuğundaki süzgeçler okunmadan istek yok (yanlış liste + titreme).
-    if (!suzgecHazir) return;
+    if (!suzgecHazir) return Promise.resolve();
     const no = ++istekNo.current;
-    setLoading(true);
-    try {
-      const p = await apiTeleskorUsers({ q, page: sayfa, size: 20, sirala, ...suzgec });
-      if (no !== istekNo.current) return;
-      setRows(p.content);
-      setToplam(p.totalElements);
-      setHata(null);
-    } catch (e) {
-      if (no !== istekNo.current) return;
-      setHata(e instanceof ApiError ? e.message : "Üyeler alınamadı.");
-    } finally {
-      if (no === istekNo.current) setLoading(false);
-    }
+    return apiTeleskorUsers({ q, page: sayfa, size: 20, sirala, ...suzgec })
+      .then((p) => {
+        if (no !== istekNo.current) return;
+        setRows(p.content);
+        setToplam(p.totalElements);
+        setHata(null);
+      })
+      .catch((e) => {
+        if (no !== istekNo.current) return;
+        setHata(e instanceof ApiError ? e.message : "Üyeler alınamadı.");
+      })
+      .finally(() => {
+        if (no === istekNo.current) setLoading(false);
+      });
   }, [q, sayfa, sirala, suzgec, suzgecHazir]);
+
+  const yenile = useCallback(() => {
+    if (!suzgecHazir) return Promise.resolve();
+    setLoading(true);
+    return load();
+  }, [load, suzgecHazir]);
 
   // İlk açılışta adres çubuğundaki süzgeçler (useSearchParams yerine
   // window: Suspense sınırı gerekmez); sonra her değişiklik adrese yazılır.
-  useEffect(() => {
-    const sp = new URLSearchParams(window.location.search);
+  // Efekt yerine çizim sırasında: adres hidrasyondan sonra gelir, bir kez okunur.
+  const adres = useSyncExternalStore(adresDinlemesiYok, adresSorgusu, sunucudaAdresYok);
+  if (adres !== null && !suzgecHazir) {
+    const sp = new URLSearchParams(adres);
     const ilk = { ...BOS_SUZGEC };
     for (const k of SUZGEC_ANAHTARLARI) ilk[k] = sp.get(k) ?? "";
     setSuzgec(ilk);
@@ -413,7 +432,21 @@ export default function TeleskorUsersClient() {
     setArama(sp.get("q") ?? "");
     setSirala(sp.get("sirala") ?? "");
     setSuzgecHazir(true);
-  }, []);
+  }
+
+  // Liste ölçütü değişince (load yeniden kurulup efekt çalışacak) "Yükleniyor" açılır;
+  // eskiden load'un kendi başındaki yazımdı. Süzgeçler okunmadan load istek atmıyordu.
+  const [oncekiOlcut, setOncekiOlcut] = useState({ q, sayfa, sirala, suzgec, suzgecHazir });
+  if (
+    !Object.is(oncekiOlcut.q, q) ||
+    !Object.is(oncekiOlcut.sayfa, sayfa) ||
+    !Object.is(oncekiOlcut.sirala, sirala) ||
+    !Object.is(oncekiOlcut.suzgec, suzgec) ||
+    !Object.is(oncekiOlcut.suzgecHazir, suzgecHazir)
+  ) {
+    setOncekiOlcut({ q, sayfa, sirala, suzgec, suzgecHazir });
+    if (suzgecHazir) setLoading(true);
+  }
   useEffect(() => {
     if (!suzgecHazir) return;
     const sp = new URLSearchParams();
@@ -548,7 +581,7 @@ export default function TeleskorUsersClient() {
       onayla: async (gerekce) => {
         await apiTeleskorChangeRole(u.id, rol, gerekce);
         await detayAc(u);
-        await load();
+        await yenile();
       },
     });
   }
@@ -577,7 +610,7 @@ export default function TeleskorUsersClient() {
       onayla: async (gerekce) => {
         await apiTeleskorUserStatus(u.id, islem, gerekce);
         await detayAc(u);
-        await load();
+        await yenile();
       },
     });
   }
@@ -615,7 +648,7 @@ export default function TeleskorUsersClient() {
       onayla: async (gerekce) => {
         await apiTeleskorOnayRozeti(u.id, verilecek, gerekce);
         await detayAc(u);
-        await load();
+        await yenile();
       },
     });
   }
@@ -714,7 +747,7 @@ export default function TeleskorUsersClient() {
       await apiTeleskorUserDuzenle(u.id, veri as never);
       setDuzenle(null);
       await detayAc(u);
-      await load();
+      await yenile();
       setHata(null);
     } catch (e) {
       setHata(e instanceof ApiError ? e.message : "Güncellenemedi.");
@@ -757,7 +790,7 @@ export default function TeleskorUsersClient() {
       setYeniAcik(false);
       setYeni({ ...BOS_YENI });
       setHata(null);
-      await load();
+      await yenile();
     } catch (e) {
       setHata(e instanceof ApiError ? e.message : "Hesap açılamadı.");
     } finally {

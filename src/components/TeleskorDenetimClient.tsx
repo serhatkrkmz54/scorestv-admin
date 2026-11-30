@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiDenetimListe, apiDenetimDogrula, ApiError } from "@/lib/api-client";
 import type { DenetimSatiri, DenetimZinciri } from "@/lib/types";
 import { formatDate } from "@/lib/format";
@@ -42,29 +42,38 @@ export default function TeleskorDenetimClient() {
   const [olay, setOlay] = useState("");
   const [kullaniciId, setKullaniciId] = useState("");
   const [uygulanan, setUygulanan] = useState({ event: "", userId: "" });
-  const [loading, setLoading] = useState(true);
+  // YÜKLENİYOR TÜRETİLİYOR: süzgeç ya da sayfa değişince istek yeniden
+  // gidiyor; "yükleniyor" = şu anki istek henüz bitmedi. Efekt içinde
+  // setLoading(true) yazmak react-hooks/set-state-in-effect'ti; bir de
+  // önceki istek geç bitince yeni isteğin göstergesini erken kapatıyordu.
+  const istek = useMemo(() => ({ uygulanan, sayfa }), [uygulanan, sayfa]);
+  const [biten, setBiten] = useState<typeof istek | null>(null);
+  const loading = biten !== istek;
   const [hata, setHata] = useState<string | null>(null);
   const [zincir, setZincir] = useState<DenetimZinciri | null>(null);
   const [dogruluyor, setDogruluyor] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const p = await apiDenetimListe({
-        event: uygulanan.event || undefined,
-        userId: uygulanan.userId || undefined,
-        page: sayfa,
+  const load = useCallback(
+    () =>
+      apiDenetimListe({
+        event: istek.uygulanan.event || undefined,
+        userId: istek.uygulanan.userId || undefined,
+        page: istek.sayfa,
         size: 50,
-      });
-      setSatirlar(p.content);
-      setToplam(p.totalElements);
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Kayıtlar alınamadı.");
-    } finally {
-      setLoading(false);
-    }
-  }, [uygulanan, sayfa]);
+      })
+        .then(
+          (p) => {
+            setSatirlar(p.content);
+            setToplam(p.totalElements);
+            setHata(null);
+          },
+          (e) => {
+            setHata(e instanceof ApiError ? e.message : "Kayıtlar alınamadı.");
+          },
+        )
+        .finally(() => setBiten(istek)),
+    [istek],
+  );
 
   useEffect(() => {
     load();

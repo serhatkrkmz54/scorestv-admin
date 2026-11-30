@@ -461,8 +461,6 @@ export default function RichEditor({
       // TipTap v2 imzası: setContent(content, emitUpdate?, parseOptions?)
       editor.commands.setContent(value, false);
     }
-    // sadece value değişince
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, editor]);
 
   if (!editor) {
@@ -481,7 +479,6 @@ export default function RichEditor({
         editor={editor}
         onGorsel={(d) => void gorselleriYukle(d)}
         onVideo={videoYapistir}
-        onUyari={setUyari}
       />
       {(kuyruk.length > 0 || uyari) && (
         <div className="editor-yukleme">
@@ -524,16 +521,46 @@ export default function RichEditor({
   );
 }
 
+/**
+ * Araç çubuğu düğmesi. Modül düzeyinde: `Toolbar`'ın içinde tanımlıyken her
+ * çizimde YENİ bir bileşen türü oluyordu (React düğmeleri her seferinde baştan
+ * kuruyordu; react-hooks/static-components).
+ */
+function AracDugmesi({
+  onClick,
+  active,
+  title,
+  children,
+  disabled,
+}: {
+  onClick: () => void;
+  active?: boolean;
+  title: string;
+  children: React.ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={`tb-btn ${active ? "active" : ""}`}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      title={title}
+      disabled={disabled}
+    >
+      {children}
+    </button>
+  );
+}
+
 function Toolbar({
   editor,
   onGorsel,
   onVideo,
-  onUyari,
 }: {
   editor: Editor;
   onGorsel: (dosyalar: File[]) => void;
   onVideo: (metin: string, kaynak?: "yapistirma" | "dugme") => boolean;
-  onUyari: (mesaj: string | null) => void;
 }) {
   const setLink = useCallback(() => {
     const prev = editor.getAttributes("link").href as string | undefined;
@@ -587,133 +614,108 @@ function Toolbar({
     [editor],
   );
 
-  const B = ({
-    onClick,
-    active,
-    title,
-    children,
-    disabled,
-  }: {
-    onClick: () => void;
-    active?: boolean;
-    title: string;
-    children: React.ReactNode;
-    disabled?: boolean;
-  }) => (
-    <button
-      type="button"
-      className={`tb-btn ${active ? "active" : ""}`}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      title={title}
-      disabled={disabled}
-    >
-      {children}
-    </button>
-  );
-
   return (
     <div className="editor-toolbar">
-      <B
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleBold().run()}
         active={editor.isActive("bold")}
         title="Kalın"
       >
         <Bold size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleItalic().run()}
         active={editor.isActive("italic")}
         title="İtalik"
       >
         <Italic size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleUnderline().run()}
         active={editor.isActive("underline")}
         title="Altı çizili"
       >
         <UnderlineIcon size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleStrike().run()}
         active={editor.isActive("strike")}
         title="Üstü çizili"
       >
         <Strikethrough size={16} />
-      </B>
+      </AracDugmesi>
 
       <span className="tb-sep" />
 
-      <B
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
         active={editor.isActive("heading", { level: 2 })}
         title="Başlık 2"
       >
         <Heading2 size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
         active={editor.isActive("heading", { level: 3 })}
         title="Başlık 3"
       >
         <Heading3 size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}
         active={editor.isActive("heading", { level: 4 })}
         title="Başlık 4"
       >
         <Heading4 size={16} />
-      </B>
+      </AracDugmesi>
 
       <span className="tb-sep" />
 
-      <B
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleBulletList().run()}
         active={editor.isActive("bulletList")}
         title="Madde işaretli liste"
       >
         <List size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
         active={editor.isActive("orderedList")}
         title="Sıralı liste"
       >
         <ListOrdered size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleBlockquote().run()}
         active={editor.isActive("blockquote")}
         title="Alıntı"
       >
         <Quote size={16} />
-      </B>
+      </AracDugmesi>
 
       <span className="tb-sep" />
 
-      <B
+      <AracDugmesi
         onClick={() => editor.chain().focus().setTextAlign("left").run()}
         active={editor.isActive({ textAlign: "left" })}
         title="Sola hizala"
       >
         <AlignLeft size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().setTextAlign("center").run()}
         active={editor.isActive({ textAlign: "center" })}
         title="Ortala"
       >
         <AlignCenter size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().setTextAlign("right").run()}
         active={editor.isActive({ textAlign: "right" })}
         title="Sağa hizala"
       >
         <AlignRight size={16} />
-      </B>
+      </AracDugmesi>
 
       <span className="tb-sep" />
 
@@ -737,79 +739,79 @@ function Toolbar({
           }}
         />
       </label>
-      <B onClick={() => editor.chain().focus().unsetColor().run()} title="Rengi temizle">
+      <AracDugmesi onClick={() => editor.chain().focus().unsetColor().run()} title="Rengi temizle">
         <Baseline size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().toggleMark("glow").run()}
         active={editor.isActive("glow")}
         title="Parlama (glow)"
       >
         <Sparkles size={16} />
-      </B>
+      </AracDugmesi>
 
       <span className="tb-sep" />
 
-      <B onClick={setLink} active={editor.isActive("link")} title="Bağlantı ekle/kaldır">
+      <AracDugmesi onClick={setLink} active={editor.isActive("link")} title="Bağlantı ekle/kaldır">
         <Link2 size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={addImage}
         title="Görsel yükle (birden fazla seçebilirsin; sürükleyip bırakmak ya da yapıştırmak da olur)"
       >
         <ImagePlus size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={addYoutube}
         title="Video ekle (YouTube adresini doğrudan içeriğe yapıştırmak da yeter)"
       >
         <YoutubeIcon size={16} />
-      </B>
-      <B onClick={insertTable} title="Tablo ekle">
+      </AracDugmesi>
+      <AracDugmesi onClick={insertTable} title="Tablo ekle">
         <TableIcon size={16} />
-      </B>
-      <B onClick={() => editor.chain().focus().setHorizontalRule().run()} title="Yatay çizgi">
+      </AracDugmesi>
+      <AracDugmesi onClick={() => editor.chain().focus().setHorizontalRule().run()} title="Yatay çizgi">
         <Minus size={16} />
-      </B>
+      </AracDugmesi>
 
       {/* Görsel seçiliyken boyut butonları çıkar (kendin boyutlandır). */}
       {editor.isActive("image") && (
         <>
           <span className="tb-sep" />
-          <B onClick={() => setImageWidth("25%")} title="Görsel genişliği %25">
+          <AracDugmesi onClick={() => setImageWidth("25%")} title="Görsel genişliği %25">
             25%
-          </B>
-          <B onClick={() => setImageWidth("50%")} title="Görsel genişliği %50">
+          </AracDugmesi>
+          <AracDugmesi onClick={() => setImageWidth("50%")} title="Görsel genişliği %50">
             50%
-          </B>
-          <B onClick={() => setImageWidth("75%")} title="Görsel genişliği %75">
+          </AracDugmesi>
+          <AracDugmesi onClick={() => setImageWidth("75%")} title="Görsel genişliği %75">
             75%
-          </B>
-          <B onClick={() => setImageWidth("100%")} title="Görsel tam genişlik">
+          </AracDugmesi>
+          <AracDugmesi onClick={() => setImageWidth("100%")} title="Görsel tam genişlik">
             100%
-          </B>
-          <B onClick={() => setImageWidth(null)} title="Görseli orijinal boyuta döndür">
+          </AracDugmesi>
+          <AracDugmesi onClick={() => setImageWidth(null)} title="Görseli orijinal boyuta döndür">
             Sıfırla
-          </B>
+          </AracDugmesi>
         </>
       )}
 
       <span className="tb-sep" />
 
-      <B
+      <AracDugmesi
         onClick={() => editor.chain().focus().undo().run()}
         disabled={!editor.can().undo()}
         title="Geri al"
       >
         <Undo2 size={16} />
-      </B>
-      <B
+      </AracDugmesi>
+      <AracDugmesi
         onClick={() => editor.chain().focus().redo().run()}
         disabled={!editor.can().redo()}
         title="İleri al"
       >
         <Redo2 size={16} />
-      </B>
+      </AracDugmesi>
     </div>
   );
 }

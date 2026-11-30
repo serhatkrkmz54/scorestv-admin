@@ -85,16 +85,23 @@ export default function TeleskorMarketClient() {
   const [taslak, setTaslak] = useState<Taslak>(BOS);
   const [kaydediliyor, setKaydediliyor] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setRows(await apiTeleskorProducts());
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Ürünler alınamadı.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // İlk yükleme efektten: durum yalnız sözün geri çağrılarında yazılıyor
+  // (react-hooks/set-state-in-effect).
+  const load = useCallback(
+    () =>
+      apiTeleskorProducts()
+        .then(
+          (r) => {
+            setRows(r);
+            setHata(null);
+          },
+          (e) => {
+            setHata(e instanceof ApiError ? e.message : "Ürünler alınamadı.");
+          },
+        )
+        .finally(() => setLoading(false)),
+    [],
+  );
 
   useEffect(() => {
     load();

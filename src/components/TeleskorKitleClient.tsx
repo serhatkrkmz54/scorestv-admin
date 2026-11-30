@@ -59,18 +59,27 @@ export default function TeleskorKitleClient() {
   const [hata, setHata] = useState<string | null>(null);
   const [yukleniyor, setYukleniyor] = useState(true);
 
-  const yukle = useCallback(async () => {
-    try {
-      const r = await fetch("/api/teleskor/kitle", { cache: "no-store" });
-      if (!r.ok) throw new Error("alınamadı");
-      setVeri(await r.json());
-      setHata(null);
-    } catch {
-      setHata("Teleskor sunucusundan sayılar alınamadı.");
-    } finally {
-      setYukleniyor(false);
-    }
-  }, []);
+  // Durum yazımları yalnız söz geri çağrılarında: efektten çağrılabilsin.
+  // Ağ, HTTP ve JSON hatası eskisi gibi aynı mesaja düşer.
+  const yukle = useCallback(
+    () =>
+      fetch("/api/teleskor/kitle", { cache: "no-store" })
+        .then((r) => {
+          if (!r.ok) throw new Error("alınamadı");
+          return r.json() as Promise<Kitle>;
+        })
+        .then(
+          (v) => {
+            setVeri(v);
+            setHata(null);
+          },
+          () => {
+            setHata("Teleskor sunucusundan sayılar alınamadı.");
+          },
+        )
+        .finally(() => setYukleniyor(false)),
+    [],
+  );
 
   useEffect(() => {
     void yukle();

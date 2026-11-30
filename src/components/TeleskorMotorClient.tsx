@@ -103,35 +103,52 @@ export default function TeleskorMotorClient() {
     | null
   >(null);
 
-  const load = useCallback(async () => {
+  // İlk yükleme efektten: loading zaten true başlıyor. Elle tazeleme
+  // yenile()'den geçer ki "Yükleniyor…" eskisi gibi görünsün.
+  const load = useCallback(
+    () =>
+      apiMotorOzeti()
+        .then(
+          (y) => {
+            setOzet(y);
+            setHata(null);
+          },
+          (e) => {
+            setHata(e instanceof ApiError ? e.message : "Motor raporu alınamadı.");
+          },
+        )
+        .finally(() => setLoading(false)),
+    [],
+  );
+
+  const yenile = useCallback(() => {
     setLoading(true);
-    try {
-      setOzet(await apiMotorOzeti());
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Motor raporu alınamadı.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    return load();
+  }, [load]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const arsivYukle = useCallback(async () => {
-    try {
-      setArsiv(await apiMotorArsiv());
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Arşiv durumu alınamadı.");
-    }
-  }, []);
+  // Durum yazımları yalnız söz geri çağrılarında: efektten çağrılabilsin.
+  const arsivYukle = useCallback(
+    () =>
+      apiMotorArsiv().then(
+        (y) => {
+          setArsiv(y);
+        },
+        (e) => {
+          setHata(e instanceof ApiError ? e.message : "Arşiv durumu alınamadı.");
+        },
+      ),
+    [],
+  );
 
   useEffect(() => {
     if (arsivAcik) arsivYukle();
   }, [arsivAcik, arsivYukle]);
 
-  const senkron = ozet?.senkron ?? [];
+  const senkron = useMemo(() => ozet?.senkron ?? [], [ozet]);
   const plan = ozet?.plan ?? {};
   const durum = ozet?.durum;
   const kota = ozet?.kota;
@@ -154,7 +171,7 @@ export default function TeleskorMotorClient() {
         ? `${r.kaynak}: ${r.kayit} kayıt, ${r.sureMs} ms.`
         : `${r.kaynak} başarısız: ${r.hata ?? "sebep bilinmiyor"}`,
     );
-    await load();
+    await yenile();
   }
 
   async function kimlikAra() {
@@ -200,7 +217,7 @@ export default function TeleskorMotorClient() {
             Kuralların tamamı motorda — burası yalnızca penceresi.
           </div>
         </div>
-        <button className="btn" disabled={loading} onClick={load}>
+        <button className="btn" disabled={loading} onClick={yenile}>
           {loading ? "Yükleniyor…" : "Yenile"}
         </button>
       </div>

@@ -136,14 +136,20 @@ export default function TeleskorTvClient() {
       .catch((e) => setHata(e instanceof ApiError ? e.message : "Ülke listesi alınamadı."));
   }, []);
 
-  const defteriYukle = useCallback(async (kaldirilan: boolean) => {
-    try {
-      setDefter(await apiTvDuzeltmeler(kaldirilan));
-    } catch (e) {
-      setDefter([]);
-      setHata(e instanceof ApiError ? e.message : "Kayıtlar alınamadı.");
-    }
-  }, []);
+  // Durum yazımları yalnız söz zincirinin geri çağrılarında: efektten
+  // çağrıldığında gövdede eşzamanlı setState olmasın.
+  const defteriYukle = useCallback(
+    (kaldirilan: boolean): Promise<void> =>
+      apiTvDuzeltmeler(kaldirilan)
+        .then((d) => {
+          setDefter(d);
+        })
+        .catch((e) => {
+          setDefter([]);
+          setHata(e instanceof ApiError ? e.message : "Kayıtlar alınamadı.");
+        }),
+    [],
+  );
 
   useEffect(() => {
     void defteriYukle(defterKaldirilan);
@@ -254,7 +260,7 @@ export default function TeleskorTvClient() {
         <div className="card-title">TV Kanalı Düzeltme</div>
         <p className="muted" style={{ fontSize: 13, marginTop: 6 }}>
           Veri kaynağının vermediği yayın kanalını maça ekleyin. Kanal uygulamanın maç ekranında,
-          web'in maç sayfasında ve TV rehberinde hemen görünür; kaynağın verdiği kanallara
+          web&apos;in maç sayfasında ve TV rehberinde hemen görünür; kaynağın verdiği kanallara
           dokunulmaz. Kaynak aynı kanalı zaten veriyorsa eklenmez.
         </p>
       </div>

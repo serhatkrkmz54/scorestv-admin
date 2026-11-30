@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   apiTeleskorSikayetler,
   apiTeleskorMesajSil,
@@ -12,17 +12,26 @@ import { formatDate } from "@/lib/format";
 import TeleskorOnayModal from "./TeleskorOnayModal";
 import TeleskorMacSohbetleri from "./TeleskorMacSohbetleri";
 
+type Sekme = "sikayet" | "maclar";
+
+/** Adresteki ?sekme; sunucuda ve tanınmayan değerde "sikayet". */
+function adrestekiSekme(): Sekme {
+  return new URLSearchParams(window.location.search).get("sekme") === "maclar" ? "maclar" : "sikayet";
+}
+const abonelikYok = () => () => {};
+const sunucudaSekme = (): Sekme => "sikayet";
+
 /**
  * SOHBET — iki sekme: Şikayetler (bekleyen moderasyon işi) ve Maç sohbetleri
  * (hangi maçta ne yazılmış; 4 Ekim 2026). Seçili sekme adreste (`?sekme=`).
  */
 export default function TeleskorSohbetClient() {
-  const [sekme, setSekme] = useState<"sikayet" | "maclar">("sikayet");
-  useEffect(() => {
-    const s = new URLSearchParams(window.location.search).get("sekme");
-    if (s === "maclar") setSekme("maclar");
-  }, []);
-  function sec(s: "sikayet" | "maclar") {
+  // Açılışta sekme adresten (eskiden açılış efekti state'e yazıyordu);
+  // yönetici bir sekmeye bastıktan sonra onun seçimi (null = henüz basmadı).
+  const [sekmeSecim, setSekme] = useState<Sekme | null>(null);
+  const adrestenSekme = useSyncExternalStore(abonelikYok, adrestekiSekme, sunucudaSekme);
+  const sekme = sekmeSecim ?? adrestenSekme;
+  function sec(s: Sekme) {
     setSekme(s);
     const sp = new URLSearchParams(window.location.search);
     if (s === "maclar") sp.set("sekme", s); else sp.delete("sekme");
@@ -74,17 +83,28 @@ function SikayetlerSekmesi() {
     calistir: () => Promise<void>;
   } | null>(null);
 
-  const load = useCallback(async () => {
+  // İlk yükleme efektten: loading zaten true başlıyor. Elle tazeleme ve
+  // işlem sonrası yenile()'den geçer ki "Yükleniyor" eskisi gibi görünsün.
+  const load = useCallback(
+    () =>
+      apiTeleskorSikayetler(100)
+        .then(
+          (y) => {
+            setSatirlar(y);
+            setHata(null);
+          },
+          (e) => {
+            setHata(e instanceof ApiError ? e.message : "Şikayetler alınamadı.");
+          },
+        )
+        .finally(() => setLoading(false)),
+    [],
+  );
+
+  const yenile = useCallback(() => {
     setLoading(true);
-    try {
-      setSatirlar(await apiTeleskorSikayetler(100));
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Şikayetler alınamadı.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    return load();
+  }, [load]);
 
   useEffect(() => {
     load();
@@ -111,7 +131,7 @@ function SikayetlerSekmesi() {
       onayMetni: "Mesajı sil",
       calistir: async () => {
         await apiTeleskorMesajSil(ilk.mesaj_id);
-        await load();
+        await yenile();
       },
     });
   }
@@ -126,7 +146,7 @@ function SikayetlerSekmesi() {
       onayMetni: "Yersiz bul ve kapat",
       calistir: async () => {
         await apiTeleskorSikayetKapat(s.sikayet_id);
-        await load();
+        await yenile();
       },
     });
   }
@@ -138,7 +158,7 @@ function SikayetlerSekmesi() {
           Maç sohbetinde kullanıcıların şikayet ettiği mesajlar. Bekleyen
           şikayetler burada; kapatılanlar listeden düşer.
         </div>
-        <button className="btn" onClick={load}>
+        <button className="btn" onClick={yenile}>
           Yenile
         </button>
       </div>

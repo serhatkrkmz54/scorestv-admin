@@ -10,23 +10,31 @@ export default function GecmisKarti() {
   const [sayfa, setSayfa] = useState(0);
   const [veri, setVeri] = useState<SiteHaritasiGecmis | null>(null);
   const [hata, setHata] = useState<string | null>(null);
-  const [mesgul, setMesgul] = useState(false);
+  // İlk yükleme efektten başlar: mesgul true başlıyor. Sayfa değişince başlangıç
+  // yazımları (mesgul, hata) düğmelerin kendisinde (sayfaDegistir).
+  const [mesgul, setMesgul] = useState(true);
 
-  const yukle = useCallback(async (s: number) => {
-    setMesgul(true);
-    setHata(null);
-    try {
-      setVeri(await apiSiteHaritasiGecmis(s));
-    } catch (e) {
-      setHata(hataMetni(e, "Geçmiş alınamadı."));
-    } finally {
-      setMesgul(false);
-    }
-  }, []);
+  // Durum yazımları yalnız söz geri çağrılarında (efektten çağrılıyor).
+  const yukle = useCallback(
+    (s: number) =>
+      apiSiteHaritasiGecmis(s)
+        .then(
+          (v) => setVeri(v),
+          (e) => setHata(hataMetni(e, "Geçmiş alınamadı.")),
+        )
+        .finally(() => setMesgul(false)),
+    [],
+  );
 
   useEffect(() => {
     void yukle(sayfa);
   }, [sayfa, yukle]);
+
+  function sayfaDegistir(fark: number) {
+    setSayfa((s) => s + fark);
+    setMesgul(true);
+    setHata(null);
+  }
 
   return (
     <div className="card">
@@ -59,10 +67,10 @@ export default function GecmisKarti() {
           </div>
         )}
         <div className="sh-dugmeler" style={{ marginTop: 12 }}>
-          <button className="btn btn-sm" disabled={mesgul || sayfa === 0} onClick={() => setSayfa((s) => s - 1)}>
+          <button className="btn btn-sm" disabled={mesgul || sayfa === 0} onClick={() => sayfaDegistir(-1)}>
             Daha yeni
           </button>
-          <button className="btn btn-sm" disabled={mesgul || !veri?.dahaVar} onClick={() => setSayfa((s) => s + 1)}>
+          <button className="btn btn-sm" disabled={mesgul || !veri?.dahaVar} onClick={() => sayfaDegistir(1)}>
             Daha eski
           </button>
         </div>

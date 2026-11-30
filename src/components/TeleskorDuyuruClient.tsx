@@ -39,20 +39,32 @@ export default function TeleskorDuyuruClient() {
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [onay, setOnay] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setKayitlar(await apiTeleskorDuyurular());
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Duyurular alınamadı.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // İlk yükleme efektten: durum yalnız sözün geri çağrılarında yazılıyor
+  // (react-hooks/set-state-in-effect). `loading` zaten true başlıyor;
+  // elle tazeleme `yenile` ile (önce yükleniyor durumunu açıyor).
+  const load = useCallback(
+    () =>
+      apiTeleskorDuyurular()
+        .then(
+          (r) => {
+            setKayitlar(r);
+            setHata(null);
+          },
+          (e) => {
+            setHata(e instanceof ApiError ? e.message : "Duyurular alınamadı.");
+          },
+        )
+        .finally(() => setLoading(false)),
+    [],
+  );
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  const yenile = useCallback(() => {
+    setLoading(true);
+    return load();
   }, [load]);
 
   // ÖNİZLEME TÜR DEĞİŞİNCE TAZELENİYOR: "kaç kişiye gider" sorusunun
@@ -88,7 +100,7 @@ export default function TeleskorDuyuruClient() {
       // GÖNDERİM ARKA PLANDA SÜRÜYOR (sunucu 202 döndü). Liste hemen
       // tazeleniyor ki kayıt "GONDERILIYOR" olarak görünsün; sonucu
       // görmek için yönetici Yenile'ye basıyor.
-      await load();
+      await yenile();
     } catch (e) {
       setHata(e instanceof ApiError ? e.message : "Duyuru gönderilemedi.");
     } finally {
@@ -109,7 +121,7 @@ export default function TeleskorDuyuruClient() {
             ve kime gideceğini kontrol et.
           </div>
         </div>
-        <button className="btn" disabled={loading} onClick={load}>
+        <button className="btn" disabled={loading} onClick={yenile}>
           {loading ? "Yükleniyor…" : "Yenile"}
         </button>
       </div>

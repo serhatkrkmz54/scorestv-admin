@@ -27,14 +27,20 @@ export default function TeleskorIcNotlar({
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
 
-  const yukle = useCallback(async () => {
-    try {
-      setNotlar(await apiTeleskorNotlar(userId));
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Notlar alınamadı.");
-    }
-  }, [userId]);
+  // Durum yazımları yalnız söz geri çağrılarında: efektten çağrılabilsin.
+  const yukle = useCallback(
+    () =>
+      apiTeleskorNotlar(userId).then(
+        (y) => {
+          setNotlar(y);
+          setHata(null);
+        },
+        (e) => {
+          setHata(e instanceof ApiError ? e.message : "Notlar alınamadı.");
+        },
+      ),
+    [userId],
+  );
 
   useEffect(() => {
     yukle();

@@ -61,20 +61,32 @@ export default function TeleskorAkisClient() {
     calistir: (not: string) => Promise<void>;
   } | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setSatirlar(await apiTeleskorAkisSikayetler(100));
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Şikayetler alınamadı.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // İlk yükleme efektten: durum yalnız sözün geri çağrılarında yazılıyor
+  // (react-hooks/set-state-in-effect). `loading` zaten true başlıyor;
+  // elle tazeleme `yenile` ile (önce yükleniyor durumunu açıyor).
+  const load = useCallback(
+    () =>
+      apiTeleskorAkisSikayetler(100)
+        .then(
+          (r) => {
+            setSatirlar(r);
+            setHata(null);
+          },
+          (e) => {
+            setHata(e instanceof ApiError ? e.message : "Şikayetler alınamadı.");
+          },
+        )
+        .finally(() => setLoading(false)),
+    [],
+  );
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  const yenile = useCallback(() => {
+    setLoading(true);
+    return load();
   }, [load]);
 
   // HEDEF BAŞINA GRUPLAMA. Anahtar hem türü hem kimliği taşıyor:
@@ -104,7 +116,7 @@ export default function TeleskorAkisClient() {
       onayMetni: "Gönderiyi sil",
       calistir: async () => {
         await apiTeleskorGonderiSil(ilk.gonderi_id);
-        await load();
+        await yenile();
       },
     });
   }
@@ -122,7 +134,7 @@ export default function TeleskorAkisClient() {
       onayMetni: "Yorumu sil",
       calistir: async () => {
         await apiTeleskorYorumSil(ilk.yorum_id!);
-        await load();
+        await yenile();
       },
     });
   }
@@ -146,7 +158,7 @@ export default function TeleskorAkisClient() {
       gerekceli: true,
       calistir: async (gerekce) => {
         await apiTeleskorGonderiHassas(ilk.gonderi_id, isaretle, gerekce);
-        await load();
+        await yenile();
       },
     });
   }
@@ -161,7 +173,7 @@ export default function TeleskorAkisClient() {
       onayMetni: "Yersiz bul ve kapat",
       calistir: async () => {
         await apiTeleskorAkisSikayetKapat(s.sikayet_id);
-        await load();
+        await yenile();
       },
     });
   }
@@ -176,7 +188,7 @@ export default function TeleskorAkisClient() {
             yorumlar. Bekleyen şikayetler burada; kapatılanlar listeden düşer.
           </div>
         </div>
-        <button className="btn" onClick={load}>
+        <button className="btn" onClick={yenile}>
           Yenile
         </button>
       </div>

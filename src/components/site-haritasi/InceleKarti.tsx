@@ -58,19 +58,26 @@ export default function InceleKarti({
 function OzetKarti({ dosyaAc }: { dosyaAc: (y: string) => void }) {
   const [ozet, setOzet] = useState<SiteHaritasiOzeti | null>(null);
   const [hata, setHata] = useState<string | null>(null);
-  const [mesgul, setMesgul] = useState(false);
+  // İlk yükleme efektten: mesgul true başlıyor; elle yenilemede başlangıç yazımları yenile'de.
+  const [mesgul, setMesgul] = useState(true);
 
-  const yukle = useCallback(async () => {
+  // Durum yazımları yalnız söz geri çağrılarında (efektten çağrılıyor).
+  const yukle = useCallback(
+    () =>
+      apiSiteHaritasiOzet()
+        .then(
+          (o) => setOzet(o),
+          (e) => setHata(hataMetni(e, "Özet alınamadı.")),
+        )
+        .finally(() => setMesgul(false)),
+    [],
+  );
+
+  const yenile = useCallback(() => {
     setMesgul(true);
     setHata(null);
-    try {
-      setOzet(await apiSiteHaritasiOzet());
-    } catch (e) {
-      setHata(hataMetni(e, "Özet alınamadı."));
-    } finally {
-      setMesgul(false);
-    }
-  }, []);
+    return yukle();
+  }, [yukle]);
 
   useEffect(() => {
     void yukle();
@@ -95,7 +102,7 @@ function OzetKarti({ dosyaAc }: { dosyaAc: (y: string) => void }) {
           <button className="btn btn-sm" onClick={() => dosyaAc("/sitemap.xml")}>
             Dizini aç
           </button>
-          <button className="btn btn-sm" disabled={mesgul} onClick={() => void yukle()}>
+          <button className="btn btn-sm" disabled={mesgul} onClick={() => void yenile()}>
             <RefreshCw size={14} /> {mesgul ? "Okunuyor…" : "Yenile"}
           </button>
         </div>

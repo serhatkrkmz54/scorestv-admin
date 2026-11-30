@@ -51,20 +51,32 @@ export default function TeleskorSozlesmeClient() {
   const [acik, setAcik] = useState(false);
   const [gonderiliyor, setGonderiliyor] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setMetinler(await apiSozlesmeler());
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Metinler alınamadı.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // İlk yükleme efektten: durum yalnız sözün geri çağrılarında yazılıyor
+  // (react-hooks/set-state-in-effect). `loading` zaten true başlıyor;
+  // elle tazeleme `yenile` ile (önce yükleniyor durumunu açıyor).
+  const load = useCallback(
+    () =>
+      apiSozlesmeler()
+        .then(
+          (r) => {
+            setMetinler(r);
+            setHata(null);
+          },
+          (e) => {
+            setHata(e instanceof ApiError ? e.message : "Metinler alınamadı.");
+          },
+        )
+        .finally(() => setLoading(false)),
+    [],
+  );
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  const yenile = useCallback(() => {
+    setLoading(true);
+    return load();
   }, [load]);
 
   // TİCARİ İLETİ ZORUNLU OLAMAZ — form da bunu biliyor.
@@ -91,7 +103,7 @@ export default function TeleskorSozlesmeClient() {
       setForm({ ...BOS });
       setAcik(false);
       setHata(null);
-      await load();
+      await yenile();
     } catch (e) {
       setHata(e instanceof ApiError ? e.message : "Yayınlanamadı.");
     } finally {

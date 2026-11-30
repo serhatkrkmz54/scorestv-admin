@@ -65,63 +65,109 @@ export default function TeleskorMacSohbetleri() {
   const [uyeSuzgeci, setUyeSuzgeci] = useState<{ id: number; ad: string } | null>(null);
   const [mesajYukleniyor, setMesajYukleniyor] = useState(false);
   const [onay, setOnay] = useState<TeleskorSohbetMesaji | null>(null);
+  // "Susturulmuş" rozetinin karşılaştırıldığı an: mesajlar gelince (ve silince)
+  // tazelenir; çizim sırasında saat okunmaz (saf çizim kuralı).
+  const [simdi, setSimdi] = useState(() => Date.now());
   const mesajNo = useRef(0);
   const sagBolme = useRef<HTMLDivElement>(null);
 
-  const listeYukle = useCallback(async (devam: boolean, imlec?: { once: string; onceMac: number } | null) => {
+  // Durum yazımları yalnız söz geri çağrılarında: efektten çağrılabilsin.
+  // "Yükleniyor…" açılışta zaten true; süzgeç değişince onChange'de, elle
+  // çağrılarda listeYenile()'de açılıyor.
+  const listeYukle = useCallback((devam: boolean, imlec?: { once: string; onceMac: number } | null) => {
     const no = ++listeNo.current;
-    setListeYukleniyor(true);
-    try {
-      const r = await apiTeleskorSohbetMaclar({
-        sikayetli, once: devam ? imlec?.once : undefined, onceMac: devam ? imlec?.onceMac : undefined,
+    return apiTeleskorSohbetMaclar({
+      sikayetli, once: devam ? imlec?.once : undefined, onceMac: devam ? imlec?.onceMac : undefined,
+    })
+      .then(
+        (r) => {
+          if (no !== listeNo.current) return;
+          setMaclar((eski) => (devam ? [...eski, ...r.maclar] : r.maclar));
+          setSonraki(r.sonraki ?? null);
+          setOzetZamani(r.ozetGuncellendi ?? null);
+          setHata(null);
+        },
+        (e) => {
+          if (no === listeNo.current) setHata(e instanceof ApiError ? e.message : "Maç sohbetleri alınamadı.");
+        },
+      )
+      .finally(() => {
+        if (no === listeNo.current) setListeYukleniyor(false);
       });
-      if (no !== listeNo.current) return;
-      setMaclar((eski) => (devam ? [...eski, ...r.maclar] : r.maclar));
-      setSonraki(r.sonraki ?? null);
-      setOzetZamani(r.ozetGuncellendi ?? null);
-      setHata(null);
-    } catch (e) {
-      if (no === listeNo.current) setHata(e instanceof ApiError ? e.message : "Maç sohbetleri alınamadı.");
-    } finally {
-      if (no === listeNo.current) setListeYukleniyor(false);
-    }
   }, [sikayetli]);
+
+  function listeYenile(devam: boolean, imlec?: { once: string; onceMac: number } | null) {
+    setListeYukleniyor(true);
+    return listeYukle(devam, imlec);
+  }
 
   useEffect(() => {
     listeYukle(false);
   }, [listeYukle]);
 
-  const mesajYukle = useCallback(async (devam: boolean, imlec?: number | null) => {
+  // Durum yazımları yalnız söz geri çağrılarında: efektten çağrılabilsin.
+  // "Yükleniyor…" seçim/süzgeç değişince mesajlariSifirla()'da, elle
+  // çağrılarda mesajYenile()'de açılıyor.
+  const mesajYukle = useCallback((devam: boolean, imlec?: number | null) => {
     if (!secim) return;
     const no = ++mesajNo.current;
-    setMesajYukleniyor(true);
-    try {
-      const r = secim.tur === "mac"
-        ? await apiTeleskorSohbetMacMesajlari(secim.macId, {
-          silinen, q: q || undefined, kullaniciId: uyeSuzgeci?.id, oncesi: devam ? imlec ?? undefined : undefined,
-        })
-        : await apiTeleskorSohbetUyeMesajlari(secim.id, { oncesi: devam ? imlec ?? undefined : undefined });
-      if (no !== mesajNo.current) return;
-      setMesajlar((eski) => (devam ? [...eski, ...r.mesajlar] : r.mesajlar));
-      setOncesi(r.sonrakiOncesi ?? null);
-      // İlk sayfanın özeti/künyesi sonraki sayfalarda gelmez: korunur.
-      setSayfa((eski) => (devam && eski ? { ...eski, maclar: { ...eski.maclar, ...r.maclar } } : r));
-      setHata(null);
-    } catch (e) {
-      if (no === mesajNo.current) setHata(e instanceof ApiError ? e.message : "Mesajlar alınamadı.");
-    } finally {
-      if (no === mesajNo.current) setMesajYukleniyor(false);
-    }
+    const istek = secim.tur === "mac"
+      ? apiTeleskorSohbetMacMesajlari(secim.macId, {
+        silinen, q: q || undefined, kullaniciId: uyeSuzgeci?.id, oncesi: devam ? imlec ?? undefined : undefined,
+      })
+      : apiTeleskorSohbetUyeMesajlari(secim.id, { oncesi: devam ? imlec ?? undefined : undefined });
+    return istek
+      .then(
+        (r) => {
+          if (no !== mesajNo.current) return;
+          setMesajlar((eski) => (devam ? [...eski, ...r.mesajlar] : r.mesajlar));
+          setOncesi(r.sonrakiOncesi ?? null);
+          // İlk sayfanın özeti/künyesi sonraki sayfalarda gelmez: korunur.
+          setSayfa((eski) => (devam && eski ? { ...eski, maclar: { ...eski.maclar, ...r.maclar } } : r));
+          setSimdi(Date.now());
+          setHata(null);
+        },
+        (e) => {
+          if (no === mesajNo.current) setHata(e instanceof ApiError ? e.message : "Mesajlar alınamadı.");
+        },
+      )
+      .finally(() => {
+        if (no === mesajNo.current) setMesajYukleniyor(false);
+      });
   }, [secim, silinen, q, uyeSuzgeci]);
 
+  function mesajYenile(devam: boolean, imlec?: number | null) {
+    if (!secim) return;
+    setMesajYukleniyor(true);
+    return mesajYukle(devam, imlec);
+  }
+
+  // Seçim ya da süzgeç (silinen, arama, üye) değişince mesajlar efektten
+  // yeniden okunur. Bölmeyi boşaltan yazımlar eskiden burada; artık efekti
+  // tetikleyen her değişikliğin yanında: mesajlariSifirla().
   useEffect(() => {
     if (!secim) return;
-    setMesajlar([]);
-    setSayfa(null);
     mesajYukle(false);
   }, [secim, mesajYukle]);
 
+  /**
+   * Mesaj bölmesini boşaltıp "Yükleniyor…"u açar. Yalnız seçili bir maç/üye
+   * varken efekti yeniden tetikleyen değişiklikle birlikte çağrılır (aynı
+   * değer yazılırsa efekt koşmaz, çağrılmamalı).
+   */
+  function mesajlariSifirla() {
+    setMesajlar([]);
+    setSayfa(null);
+    setMesajYukleniyor(true);
+  }
+
+  function silinenSec(v: boolean) {
+    if (v !== silinen) mesajlariSifirla();
+    setSilinen(v);
+  }
+
   function macSec(macId: number) {
+    mesajlariSifirla();
     setSilinen(false);
     setArama("");
     setQ("");
@@ -138,6 +184,7 @@ export default function TeleskorMacSohbetleri() {
       setHata("Arama en az 2 karakter olmalı.");
       return;
     }
+    if (t !== q) mesajlariSifirla();
     setQ(t);
   }
 
@@ -155,10 +202,14 @@ export default function TeleskorMacSohbetleri() {
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <label className="check-row" style={{ fontSize: 13, display: "flex", gap: 6, alignItems: "center" }}>
-            <input type="checkbox" checked={sikayetli} onChange={(e) => setSikayetli(e.target.checked)} />
+            <input type="checkbox" checked={sikayetli} onChange={(e) => {
+              // Liste efektten yeniden okunur; "Yükleniyor…" burada açılır.
+              if (e.target.checked !== sikayetli) setListeYukleniyor(true);
+              setSikayetli(e.target.checked);
+            }} />
             Yalnız şikayetli maçlar
           </label>
-          <button className="btn btn-sm" onClick={() => { listeYukle(false); if (secim) mesajYukle(false); }}>Yenile</button>
+          <button className="btn btn-sm" onClick={() => { listeYenile(false); if (secim) mesajYenile(false); }}>Yenile</button>
         </div>
       </div>
 
@@ -193,7 +244,7 @@ export default function TeleskorMacSohbetleri() {
             {listeYukleniyor && <div className="destek-bos muted">Yükleniyor…</div>}
             {sonraki && !listeYukleniyor && (
               <div style={{ padding: 8 }}>
-                <button className="btn btn-sm" style={{ width: "100%" }} onClick={() => listeYukle(true, sonraki)}>
+                <button className="btn btn-sm" style={{ width: "100%" }} onClick={() => listeYenile(true, sonraki)}>
                   Daha fazla maç
                 </button>
               </div>
@@ -240,16 +291,16 @@ export default function TeleskorMacSohbetleri() {
                     <input className="input" value={arama} onChange={(e) => setArama(e.target.value)} maxLength={100}
                       placeholder="Bu maçın mesajlarında ara" style={{ padding: "7px 10px" }} />
                     <button className="btn btn-sm" type="submit">Ara</button>
-                    {q && <button className="btn btn-sm" type="button" onClick={() => { setArama(""); setQ(""); }}>Temizle</button>}
+                    {q && <button className="btn btn-sm" type="button" onClick={() => { setArama(""); mesajlariSifirla(); setQ(""); }}>Temizle</button>}
                   </form>
                   <div style={{ display: "flex", gap: 4 }}>
-                    <button className={`btn btn-sm${!silinen ? " btn-primary" : ""}`} onClick={() => setSilinen(false)}>Görünür</button>
-                    <button className={`btn btn-sm${silinen ? " btn-primary" : ""}`} onClick={() => setSilinen(true)}>Silinenler</button>
+                    <button className={`btn btn-sm${!silinen ? " btn-primary" : ""}`} onClick={() => silinenSec(false)}>Görünür</button>
+                    <button className={`btn btn-sm${silinen ? " btn-primary" : ""}`} onClick={() => silinenSec(true)}>Silinenler</button>
                   </div>
                   {uyeSuzgeci && (
                     <span className="chip">
                       Yalnız {uyeSuzgeci.ad}
-                      <button type="button" className="chip-x" aria-label="Süzgeci kaldır" onClick={() => setUyeSuzgeci(null)}>×</button>
+                      <button type="button" className="chip-x" aria-label="Süzgeci kaldır" onClick={() => { mesajlariSifirla(); setUyeSuzgeci(null); }}>×</button>
                     </span>
                   )}
                 </div>
@@ -260,20 +311,26 @@ export default function TeleskorMacSohbetleri() {
                   <div className="destek-bos muted">{q ? "Bu aramaya uyan mesaj yok." : silinen ? "Silinen mesaj yok." : "Mesaj yok."}</div>
                 )}
                 {mesajlar.map((m) => (
-                  <MesajSatiri key={m.id} m={m}
+                  <MesajSatiri key={m.id} m={m} simdi={simdi}
                     macBilgisi={secim.tur === "uye" ? macAdi(sayfa?.maclar?.[String(m.macId)], m.macId) : null}
                     onUye={() => {
                       const ad = m.yazar.kullaniciAdi ?? `#${m.yazar.id}`;
-                      if (secim.tur === "mac") setUyeSuzgeci({ id: m.yazar.id, ad });
+                      if (secim.tur === "mac") {
+                        mesajlariSifirla();
+                        setUyeSuzgeci({ id: m.yazar.id, ad });
+                      }
                     }}
-                    onUyeTumu={() => setSecim({ tur: "uye", id: m.yazar.id, ad: m.yazar.kullaniciAdi ?? `#${m.yazar.id}` })}
+                    onUyeTumu={() => {
+                      mesajlariSifirla();
+                      setSecim({ tur: "uye", id: m.yazar.id, ad: m.yazar.kullaniciAdi ?? `#${m.yazar.id}` });
+                    }}
                     onMac={secim.tur === "uye" ? () => macSec(m.macId) : undefined}
                     onSil={m.silindi ? undefined : () => setOnay(m)} />
                 ))}
                 {mesajYukleniyor && <div className="destek-bos muted">Yükleniyor…</div>}
                 {oncesi != null && !mesajYukleniyor && (
                   <div style={{ padding: "8px 18px" }}>
-                    <button className="btn btn-sm" style={{ width: "100%" }} onClick={() => mesajYukle(true, oncesi)}>Daha eski mesajlar</button>
+                    <button className="btn btn-sm" style={{ width: "100%" }} onClick={() => mesajYenile(true, oncesi)}>Daha eski mesajlar</button>
                   </div>
                 )}
               </div>
@@ -297,6 +354,7 @@ export default function TeleskorMacSohbetleri() {
             const an = new Date().toISOString();
             // Görünür listede satır silindi işaretiyle kalır (yönetici ne yaptığını görsün); yenileyince düşer.
             setMesajlar((l) => l.map((x) => (x.id === onay.id ? { ...x, silindi: an, bekleyenSikayet: 0 } : x)));
+            setSimdi(Date.now());
             setOnay(null);
           }}
         />
@@ -305,15 +363,17 @@ export default function TeleskorMacSohbetleri() {
   );
 }
 
-function MesajSatiri({ m, macBilgisi, onUye, onUyeTumu, onMac, onSil }: {
+function MesajSatiri({ m, simdi, macBilgisi, onUye, onUyeTumu, onMac, onSil }: {
   m: TeleskorSohbetMesaji;
+  /** Susturmanın bitip bitmediğine bakılan an (ms); üst bileşen tazeler. */
+  simdi: number;
   macBilgisi: string | null;
   onUye: () => void;
   onUyeTumu: () => void;
   onMac?: () => void;
   onSil?: () => void;
 }) {
-  const susturulmus = m.yazar.susturmaBitis && Date.parse(m.yazar.susturmaBitis) > Date.now();
+  const susturulmus = m.yazar.susturmaBitis && Date.parse(m.yazar.susturmaBitis) > simdi;
   return (
     <div style={{ display: "flex", gap: 10, padding: "9px 18px", borderBottom: "1px solid var(--border)", opacity: m.silindi ? 0.6 : 1 }}>
       <div style={{ flex: 1, minWidth: 0 }}>

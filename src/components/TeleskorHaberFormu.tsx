@@ -97,12 +97,17 @@ function BaglantiSecici({
   const [hata, setHata] = useState<string | null>(null);
   const sira = useRef(0);
 
+  // Kısa metinde sonuçlar boşalır. Eskiden efektteydi (metin, tür ya da spor
+  // değişince); aynı koşul çizim sırasında, önceki değerleri izleyerek.
+  const [onceki, setOnceki] = useState({ q, tur, spor });
+  if (onceki.q !== q || onceki.tur !== tur || onceki.spor !== spor) {
+    setOnceki({ q, tur, spor });
+    if (q.trim().length < 2) setSonuclar([]);
+  }
+
   useEffect(() => {
     const metin = q.trim();
-    if (metin.length < 2) {
-      setSonuclar([]);
-      return;
-    }
+    if (metin.length < 2) return;
     const benim = ++sira.current;
     const t = setTimeout(async () => {
       try {
@@ -367,7 +372,7 @@ export default function TeleskorHaberFormu({ ilk }: { ilk: TeleskorHaberDetayi |
           <div className="card card-pad">
             <div className="section-title">Bağlantılar</div>
             <div className="section-hint">
-              Haber bağlı takımların sayfasındaki Haberler sekmesinde görünür; "İlgili favorilere"
+              Haber bağlı takımların sayfasındaki Haberler sekmesinde görünür; &quot;İlgili favorilere&quot;
               bildirimi bu takım ve ligleri takip edenlere gider.
             </div>
             <BaglantiSecici deger={varliklar} degisti={setVarliklar} spor={spor || null} />
@@ -434,6 +439,9 @@ export default function TeleskorHaberFormu({ ilk }: { ilk: TeleskorHaberDetayi |
           <div ref={kapakKarti} tabIndex={-1} className={`card card-pad${kapakHatasi && kapakZorunlu && !kapakAnahtar ? " kart-hatali" : ""}`}>
             <div className="section-title">Kapak görseli {kapakZorunlu && <span className="req">*</span>}</div>
             {kapakAdres ? (
+              // Yönetim önizlemesi: kapak yüklenir yüklenmez gösteriliyor;
+              // next/image'ın boyut/optimizasyon kurgusu panelde bir şey katmıyor.
+              // eslint-disable-next-line @next/next/no-img-element
               <img src={kapakAdres} alt="" style={{ width: "100%", borderRadius: 8, marginBottom: 8 }} />
             ) : (
               <div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>Kapak yok.</div>

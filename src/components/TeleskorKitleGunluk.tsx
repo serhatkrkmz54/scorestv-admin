@@ -420,25 +420,41 @@ export default function TeleskorKitleGunluk() {
   const [secili, setSecili] = useState<string | null>(null);
   const [dakika, setDakika] = useState<Dakika[] | null>(null);
 
-  const yukle = useCallback(async (g: number) => {
-    try {
-      const r = await fetch(`/api/teleskor/kitle/gunluk?gun=${g}`, { cache: "no-store" });
-      if (!r.ok) throw new Error();
-      setVeri(await r.json());
-      setHata(null);
-    } catch {
-      setHata("Gün gün sayılar alınamadı.");
-    }
-  }, []);
+  // Durum yazımları yalnız söz geri çağrılarında: efektten çağrılabilsin.
+  const yukle = useCallback(
+    (g: number) =>
+      fetch(`/api/teleskor/kitle/gunluk?gun=${g}`, { cache: "no-store" })
+        .then((r) => {
+          if (!r.ok) throw new Error();
+          return r.json();
+        })
+        .then(
+          (v) => {
+            setVeri(v);
+            setHata(null);
+          },
+          () => {
+            setHata("Gün gün sayılar alınamadı.");
+          },
+        ),
+    [],
+  );
 
   useEffect(() => {
     void yukle(donem);
   }, [donem, yukle]);
 
+  // Gün değişince dakikalık grafik "Yükleniyor"a döner: eskiden efektin
+  // başındaki setDakika(null), artık günü değiştiren her yerde (açılışta
+  // dakika zaten null).
+  const gunSec = (g: string | null) => {
+    if (g !== secili) setDakika(null);
+    setSecili(g);
+  };
+
   useEffect(() => {
     let iptal = false;
     const gun = secili ?? "";
-    setDakika(null);
     fetch(`/api/teleskor/kitle/dakikalik${gun ? `?gun=${gun}` : ""}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((b) => !iptal && setDakika(b.olcumler ?? []))
@@ -673,7 +689,7 @@ export default function TeleskorKitleGunluk() {
                     : null
               }
             >
-              <GunGrafigi veri={noktalar} seriler={MAGAZA} ustUste={false} bugun={bugun} secili={seciliGun} sec={setSecili} />
+              <GunGrafigi veri={noktalar} seriler={MAGAZA} ustUste={false} bugun={bugun} secili={seciliGun} sec={gunSec} />
             </GrafikKarti>
 
             <GrafikKarti
@@ -696,7 +712,7 @@ export default function TeleskorKitleGunluk() {
                 ustUste={false}
                 bugun={bugun}
                 secili={seciliGun}
-                sec={setSecili}
+                sec={gunSec}
               />
             </GrafikKarti>
 
@@ -705,7 +721,7 @@ export default function TeleskorKitleGunluk() {
               alt="O gün uygulamayı en az bir kez açan tekil cihaz, platforma göre."
               bos={var_((n) => topla(n.android, n.ios, n.web)) ? null : "Bu dönemde ölçüm yok. Sayım yeni mağaza sürümüyle başlıyor; güncelleme yayıldıkça artar."}
             >
-              <GunGrafigi veri={noktalar} seriler={PLATFORM} ustUste bugun={bugun} secili={seciliGun} sec={setSecili} />
+              <GunGrafigi veri={noktalar} seriler={PLATFORM} ustUste bugun={bugun} secili={seciliGun} sec={gunSec} />
             </GrafikKarti>
 
             <GrafikKarti
@@ -719,7 +735,7 @@ export default function TeleskorKitleGunluk() {
                 ustUste={false}
                 bugun={bugun}
                 secili={seciliGun}
-                sec={setSecili}
+                sec={gunSec}
               />
             </GrafikKarti>
 
@@ -734,7 +750,7 @@ export default function TeleskorKitleGunluk() {
                 ustUste={false}
                 bugun={bugun}
                 secili={seciliGun}
-                sec={setSecili}
+                sec={gunSec}
               />
             </GrafikKarti>
 
@@ -749,7 +765,7 @@ export default function TeleskorKitleGunluk() {
                 ustUste={false}
                 bugun={bugun}
                 secili={seciliGun}
-                sec={setSecili}
+                sec={gunSec}
               />
             </GrafikKarti>
           </div>
@@ -775,10 +791,10 @@ export default function TeleskorKitleGunluk() {
                   style={{ width: "auto" }}
                   value={seciliGun}
                   max={bugun}
-                  onChange={(e) => e.target.value && setSecili(e.target.value)}
+                  onChange={(e) => e.target.value && gunSec(e.target.value)}
                 />
                 {seciliGun !== bugun && (
-                  <button className="btn btn-ghost btn-sm" onClick={() => setSecili(null)}>
+                  <button className="btn btn-ghost btn-sm" onClick={() => gunSec(null)}>
                     Bugün
                   </button>
                 )}
@@ -834,7 +850,7 @@ export default function TeleskorKitleGunluk() {
                   {satirlar.map((g) => (
                     <tr
                       key={g.gun}
-                      onClick={() => setSecili(g.gun)}
+                      onClick={() => gunSec(g.gun)}
                       style={{ cursor: "pointer", background: g.gun === seciliGun ? "var(--surface-2)" : undefined }}
                     >
                       <td>

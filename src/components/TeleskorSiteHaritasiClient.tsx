@@ -79,17 +79,24 @@ export default function TeleskorSiteHaritasiClient() {
     window.history.replaceState(null, "", u.toString());
   }
 
-  const yukle = useCallback(async () => {
+  // Durum yazımları yalnız söz geri çağrılarında (efektten çağrılıyor). İlk yüklemede
+  // yukleniyor zaten true, hata null; kartların yenilemesi başlangıç yazımlarını yenile'de yapar.
+  const yukle = useCallback(
+    () =>
+      apiSiteHaritasi()
+        .then(
+          (v) => setVeri(v),
+          (e) => setHata(hataMetni(e, "Ayarlar okunamadı.")),
+        )
+        .finally(() => setYukleniyor(false)),
+    [],
+  );
+
+  const yenile = useCallback(() => {
     setYukleniyor(true);
     setHata(null);
-    try {
-      setVeri(await apiSiteHaritasi());
-    } catch (e) {
-      setHata(hataMetni(e, "Ayarlar okunamadı."));
-    } finally {
-      setYukleniyor(false);
-    }
-  }, []);
+    return yukle();
+  }, [yukle]);
 
   useEffect(() => {
     void yukle();
@@ -144,11 +151,11 @@ export default function TeleskorSiteHaritasiClient() {
       {veri && sekme === "kurallar" && (
         <>
           <TurlerKarti veri={veri} setVeri={setVeri} bildir={bildir} />
-          <EkAdreslerKarti veri={veri} yenile={yukle} bildir={bildir} />
-          <HariclerKarti veri={veri} setVeri={setVeri} yenile={yukle} bildir={bildir} />
+          <EkAdreslerKarti veri={veri} yenile={yenile} bildir={bildir} />
+          <HariclerKarti veri={veri} setVeri={setVeri} yenile={yenile} bildir={bildir} />
         </>
       )}
-      {veri && sekme === "robots" && <RobotsKarti veri={veri} yenile={yukle} bildir={bildir} />}
+      {veri && sekme === "robots" && <RobotsKarti veri={veri} yenile={yenile} bildir={bildir} />}
       {sekme === "sayfalar" && <SayfaBasliklariKarti ilkAdres={duzenlenecek} bildir={bildir} />}
       {veri && sekme === "incele" && (
         <InceleKarti
@@ -160,7 +167,7 @@ export default function TeleskorSiteHaritasiClient() {
           }}
         />
       )}
-      {veri && sekme === "bildir" && <IndexNowKarti veri={veri} yenile={yukle} bildir={bildir} />}
+      {veri && sekme === "bildir" && <IndexNowKarti veri={veri} yenile={yenile} bildir={bildir} />}
       {sekme === "gecmis" && <GecmisKarti />}
       {sekme === "bilgi" && <BilgiKarti />}
     </div>
@@ -217,11 +224,18 @@ function TurSatiri({
   const [kapatmaOnayi, setKapatmaOnayi] = useState(false);
 
   // Sunucudan yeni değer gelince taslak ona eşitlenir (başka satır kaydedilince de).
-  useEffect(() => {
+  // Efekt yerine çizim sırasında: React'in "prop değişince durumu ayarla" kalıbı.
+  const [sunucudaki, setSunucudaki] = useState({ acik: tur.acik, oncelik: tur.oncelik, siklik: tur.siklik });
+  if (
+    !Object.is(sunucudaki.acik, tur.acik) ||
+    !Object.is(sunucudaki.oncelik, tur.oncelik) ||
+    !Object.is(sunucudaki.siklik, tur.siklik)
+  ) {
+    setSunucudaki({ acik: tur.acik, oncelik: tur.oncelik, siklik: tur.siklik });
     setAcik(tur.acik);
     setOncelik(onceligiYaz(tur.oncelik));
     setSiklik(tur.siklik ?? "");
-  }, [tur.acik, tur.oncelik, tur.siklik]);
+  }
 
   const degisti =
     acik !== tur.acik || oncelik !== onceligiYaz(tur.oncelik) || siklik !== (tur.siklik ?? "");

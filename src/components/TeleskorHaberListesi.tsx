@@ -31,7 +31,7 @@ export default function TeleskorHaberListesi() {
         <Link className="btn btn-primary" href="/teleskor/haber/yeni">Yeni haber</Link>
       </div>
       <div className="section-hint">
-        Buradan yazılan haberler yalnız Teleskor'da (uygulama ve www.teleskor.com.tr) yayınlanır.
+        Buradan yazılan haberler yalnız Teleskor&apos;da (uygulama ve www.teleskor.com.tr) yayınlanır.
       </div>
       <HaberTablosu />
     </div>
@@ -88,7 +88,11 @@ function HaberTablosu() {
         <tbody>
           {veri?.satirlar.map((h) => (
             <tr key={h.id}>
-              <td>{h.kapakAdres ? <img src={h.kapakAdres} alt="" width={56} height={32} style={{ objectFit: "cover", borderRadius: 4 }} /> : null}</td>
+              <td>{h.kapakAdres ? (
+                    // Yönetim listesinde küçük önizleme; optimizasyon gerekmiyor.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={h.kapakAdres} alt="" width={56} height={32} style={{ objectFit: "cover", borderRadius: 4 }} />
+                  ) : null}</td>
               <td>
                 <Link href={`/teleskor/haber/${h.id}`}>{h.baslik}</Link>
                 <div className="muted" style={{ fontSize: 12 }}>

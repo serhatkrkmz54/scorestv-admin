@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   Newspaper,
   Megaphone,
@@ -152,6 +152,29 @@ function aktifMi(pathname: string, b: Baglanti): boolean {
 }
 
 /** Aktif rotanın hangi bölümde olduğu — o bölüm otomatik açılır. */
+// KAYITLI AKORDİYON DURUMU (localStorage). Sunucuda ve hidrasyonda yok
+// (varsayılanlar), istemcide kayıt — `useSyncExternalStore` hidrasyondan sonra
+// kendisi yeniden çizer; efekt içinde setState yok. Kayıt yalnız bu sekmede
+// `toggle` ile değişiyor ve o an bellekteki durum da güncelleniyor, o yüzden
+// dinlenecek bir değişiklik yok.
+const kayitDinlemesiYok = () => () => {};
+function kayitliAkordiyon(): string | null {
+  try {
+    return localStorage.getItem(NAV_OPEN_KEY);
+  } catch {
+    return null;
+  }
+}
+function akordiyonCoz(raw: string | null): Record<SectionId, boolean> {
+  if (!raw) return DEFAULT_OPEN;
+  try {
+    const saved = JSON.parse(raw) as Partial<Record<SectionId, boolean>>;
+    return { ...DEFAULT_OPEN, ...saved };
+  } catch {
+    return DEFAULT_OPEN; // bozuk kayıt — varsayılan kalsın
+  }
+}
+
 function sectionOfPath(pathname: string): SectionId {
   for (const bolum of MENU) {
     if (bolum.baglantilar.some((b) => aktifMi(pathname, b))) return bolum.id;
@@ -196,39 +219,38 @@ export default function Sidebar({ user }: { user: AppUser }) {
   const pathname = usePathname();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState<Record<SectionId, boolean>>(DEFAULT_OPEN);
+  const kayitli = useSyncExternalStore(kayitDinlemesiYok, kayitliAkordiyon, () => null);
+  const kayitliDurum = useMemo(() => akordiyonCoz(kayitli), [kayitli]);
+  // Bu oturumda tıklanan son durum (kaydedilemese de — localStorage kapalı —
+  // tıklama çalışsın); yoksa kayıt.
+  const [tiklanan, setTiklanan] = useState<Record<SectionId, boolean> | null>(null);
+  // Aktif sayfanın bölümü her zaman açık kalsın (gezinince kaybolmasın):
+  // yol değişince o bölüm zorla açılır, kullanıcı yine kapatabilir. Yol
+  // değişimi çizim sırasında yakalanıyor (React'in "prop değişince durumu
+  // ayarla" kalıbı), efektte değil.
+  const [zorlaAcik, setZorlaAcik] = useState<SectionId[]>([]);
+  const [oncekiYol, setOncekiYol] = useState<string | null>(null);
+  if (pathname !== oncekiYol) {
+    setOncekiYol(pathname);
+    const active = sectionOfPath(pathname);
+    if (!zorlaAcik.includes(active)) setZorlaAcik([...zorlaAcik, active]);
+  }
+  const taban = tiklanan ?? kayitliDurum;
+  const open: Record<SectionId, boolean> = { ...taban };
+  for (const id of zorlaAcik) open[id] = true;
   const menu = useMobilMenu();
 
-  // Kayıtlı akordiyon durumunu yükle (bir kez, mount'ta).
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(NAV_OPEN_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as Partial<Record<SectionId, boolean>>;
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage'dan tek seferlik hidrasyon (kasıtlı)
-        setOpen({ ...DEFAULT_OPEN, ...saved });
-      }
-    } catch {
-      /* bozuk kayıt — varsayılan kalsın */
-    }
-  }, []);
-
-  // Aktif sayfanın bölümü her zaman açık kalsın (gezinince kaybolmasın).
-  useEffect(() => {
-    const active = sectionOfPath(pathname);
-    setOpen((o) => (o[active] ? o : { ...o, [active]: true }));
-  }, [pathname]);
-
   function toggle(id: SectionId) {
-    setOpen((o) => {
-      const next = { ...o, [id]: !o[id] };
-      try {
-        localStorage.setItem(NAV_OPEN_KEY, JSON.stringify(next));
-      } catch {
-        /* localStorage yoksa sessiz */
-      }
-      return next;
-    });
+    // Görünen durum (zorla açılanlar dâhil) olduğu gibi kaydediliyor —
+    // eskiden de öyleydi; kayıt artık onları içerdiği için zorlama sıfırlanır.
+    const next = { ...open, [id]: !open[id] };
+    setTiklanan(next);
+    setZorlaAcik([]);
+    try {
+      localStorage.setItem(NAV_OPEN_KEY, JSON.stringify(next));
+    } catch {
+      /* localStorage yoksa sessiz */
+    }
   }
 
   const initials = gorunenAd(user)

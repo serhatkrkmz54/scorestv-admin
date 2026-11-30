@@ -41,14 +41,21 @@ export default function RobotsKarti({
   const [hata, setHata] = useState<string | null>(null);
   const [deneme, setDeneme] = useState("");
 
-  const canliOku = useCallback(async () => {
+  // Durum yazımları yalnız söz geri çağrılarında (efektten çağrılıyor). İlk okumada
+  // canliHata zaten null; sonraki okumalar onu canliYenile ile temizler.
+  const canliOku = useCallback(
+    () =>
+      apiSiteHaritasiRobotsTxt().then(
+        (r) => setCanli(r.metin),
+        (e) => setCanliHata(hataMetni(e, "robots.txt okunamadı.")),
+      ),
+    [],
+  );
+
+  const canliYenile = useCallback(() => {
     setCanliHata(null);
-    try {
-      setCanli((await apiSiteHaritasiRobotsTxt()).metin);
-    } catch (e) {
-      setCanliHata(hataMetni(e, "robots.txt okunamadı."));
-    }
-  }, []);
+    return canliOku();
+  }, [canliOku]);
 
   useEffect(() => {
     void canliOku();
@@ -80,7 +87,7 @@ export default function RobotsKarti({
       setYol("");
       setNot("");
       await yenile();
-      await canliOku();
+      await canliYenile();
       bildir(`robots.txt: ${kural === "ALLOW" ? "Allow" : "Disallow"} ${temiz} eklendi.`);
     } catch (e) {
       setHata(hataMetni(e, "Eklenemedi."));
@@ -95,7 +102,7 @@ export default function RobotsKarti({
     try {
       await apiSiteHaritasiRobotsSil(id);
       await yenile();
-      await canliOku();
+      await canliYenile();
       bildir(`robots.txt: ${ad} kaldırıldı.`);
     } catch (e) {
       setHata(hataMetni(e, "Kaldırılamadı."));
@@ -114,7 +121,7 @@ export default function RobotsKarti({
             yayına girer. Disallow bir sayfanın taranmasını engeller ama dizinden çıkarmaz;
             dizinden çıkarmak için Harita kuralları sekmesinde hariç kalıp + noindex kullanın (taranması
             engellenen sayfanın noindex işaretini arama motoru göremez). <code>*</code> herhangi bir
-            şey, sondaki <code>$</code> adresin bittiği yer demek (<code>/*.pdf$</code>). Ana sayfayı,
+            şey, sondaki <code>$</code> adresin bittiği yer demek (<code>{"/*.pdf$"}</code>). Ana sayfayı,
             robots.txt&apos;yi, site haritası dosyalarını ya da sayfaların stil dosyalarını kapatan
             Disallow kabul edilmez.
           </div>

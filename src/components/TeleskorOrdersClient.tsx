@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   apiTeleskorOrders,
   apiTeleskorUpdateOrder,
@@ -17,6 +17,17 @@ const DURUM_TR: Record<TeleskorOrderStatus, string> = {
 };
 
 /**
+ * Üye kartından gelen bağlantının (?kullanici=ID) üyesi; yoksa null. Adres
+ * bu sayfa açıkken değişmiyor (başka arama dizesi = sayfa yeniden kurulur),
+ * abonelik bu yüzden boş; sunucuda null.
+ */
+function urlKullanicisi(): string | null {
+  return new URLSearchParams(window.location.search).get("kullanici")?.trim() || null;
+}
+const abonelikYok = () => () => {};
+const sunucudaKullaniciYok = () => null;
+
+/**
  * TELESKOR — market siparişleri.
  *
  * <h3>Bir üyenin geçmişi tek kutudan</h3>
@@ -26,9 +37,17 @@ const DURUM_TR: Record<TeleskorOrderStatus, string> = {
  */
 export default function TeleskorOrdersClient() {
   const [rows, setRows] = useState<TeleskorMarketOrder[]>([]);
-  const [durum, setDurum] = useState<"" | TeleskorOrderStatus>("HAZIRLANIYOR");
-  const [kullanici, setKullanici] = useState("");
-  const [arama, setArama] = useState("");
+  // Üye kartından gelen bağlantı (?kullanici=ID): o üyenin BÜTÜN
+  // siparişleri (durum süzgeci "Tümü"). Eskiden açılış efekti üç süzgeci
+  // state'e yazıyordu; şimdi yönetici değiştirene kadar adresten türetiliyor
+  // (null = yönetici bu süzgece henüz dokunmadı).
+  const adrestekiUye = useSyncExternalStore(abonelikYok, urlKullanicisi, sunucudaKullaniciYok);
+  const [durumSecim, setDurum] = useState<"" | TeleskorOrderStatus | null>(null);
+  const [kullaniciSecim, setKullanici] = useState<string | null>(null);
+  const [aramaSecim, setArama] = useState<string | null>(null);
+  const durum = durumSecim ?? (adrestekiUye ? "" : "HAZIRLANIYOR");
+  const kullanici = kullaniciSecim ?? adrestekiUye ?? "";
+  const arama = aramaSecim ?? adrestekiUye ?? "";
   const [loading, setLoading] = useState(true);
   const [hata, setHata] = useState<string | null>(null);
   const [islemdeki, setIslemdeki] = useState<number | null>(null);
@@ -41,39 +60,50 @@ export default function TeleskorOrdersClient() {
     yeni: TeleskorOrderStatus;
   } | null>(null);
 
-  // Üye kartından gelen bağlantı (?kullanici=ID): o üyenin BÜTÜN
-  // siparişleri (durum süzgeci "Tümü").
-  useEffect(() => {
-    const k = new URLSearchParams(window.location.search).get("kullanici")?.trim();
-    if (k) {
-      setDurum("");
-      setArama(k);
-      setKullanici(k);
-    }
-  }, []);
-
   // Süzgeç hızlı değişince (bağlantıdan gelen üye gibi) GEÇ gelen eski
   // yanıt yenisinin üstüne yazmasın: yalnız son isteğin cevabı işlenir.
   const istekNo = useRef(0);
-  const load = useCallback(async () => {
+  // "Yükleniyor"u açan yazım burada değil: açılışta loading zaten true,
+  // süzgeç değişince süzgeci değiştiren yerde (durumSec/kullaniciSec), elle
+  // tazelemede yenile()'de açılıyor.
+  const load = useCallback(() => {
     const no = ++istekNo.current;
-    setLoading(true);
-    try {
-      const r = await apiTeleskorOrders({ durum, kullanici, limit: 200 });
-      if (no !== istekNo.current) return;
-      setRows(r);
-      setHata(null);
-    } catch (e) {
-      if (no !== istekNo.current) return;
-      setHata(e instanceof ApiError ? e.message : "Siparişler alınamadı.");
-    } finally {
-      if (no === istekNo.current) setLoading(false);
-    }
+    return apiTeleskorOrders({ durum, kullanici, limit: 200 })
+      .then(
+        (r) => {
+          if (no !== istekNo.current) return;
+          setRows(r);
+          setHata(null);
+        },
+        (e) => {
+          if (no !== istekNo.current) return;
+          setHata(e instanceof ApiError ? e.message : "Siparişler alınamadı.");
+        },
+      )
+      .finally(() => {
+        if (no === istekNo.current) setLoading(false);
+      });
   }, [durum, kullanici]);
+
+  const yenile = useCallback(() => {
+    setLoading(true);
+    return load();
+  }, [load]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Süzgeç GERÇEKTEN değişince efekt yeniden okur; aynı değerde istek yok,
+  // "Yükleniyor" da açılmaz (yoksa kapatacak istek olmazdı).
+  const durumSec = (d: "" | TeleskorOrderStatus) => {
+    if (d !== durum) setLoading(true);
+    setDurum(d);
+  };
+  const kullaniciSec = (k: string) => {
+    if (k !== kullanici) setLoading(true);
+    setKullanici(k);
+  };
 
   async function durumUygula(
     s: TeleskorMarketOrder,
@@ -83,7 +113,7 @@ export default function TeleskorOrdersClient() {
     setIslemdeki(s.id);
     try {
       await apiTeleskorUpdateOrder(s.id, yeni, not_ || undefined);
-      await load();
+      await yenile();
       setHata(null);
     } finally {
       setIslemdeki(null);
@@ -100,7 +130,7 @@ export default function TeleskorOrdersClient() {
             iade eder ve stoğu geri ekler — bir kez.
           </div>
         </div>
-        <button className="btn" onClick={load}>
+        <button className="btn" onClick={yenile}>
           Yenile
         </button>
       </div>
@@ -115,7 +145,7 @@ export default function TeleskorOrdersClient() {
             <button
               key={d || "tumu"}
               className={`btn btn-sm ${durum === d ? "btn-primary" : ""}`}
-              onClick={() => setDurum(d)}
+              onClick={() => durumSec(d)}
             >
               {d ? DURUM_TR[d] : "Tümü"}
             </button>
@@ -127,13 +157,13 @@ export default function TeleskorOrdersClient() {
             value={arama}
             onChange={(e) => setArama(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") setKullanici(arama.trim());
+              if (e.key === "Enter") kullaniciSec(arama.trim());
             }}
             placeholder="Üye: kullanıcı adı, e-posta ya da id"
           />
           <button
             className="btn btn-sm"
-            onClick={() => setKullanici(arama.trim())}
+            onClick={() => kullaniciSec(arama.trim())}
           >
             Ara
           </button>
@@ -142,7 +172,7 @@ export default function TeleskorOrdersClient() {
               className="btn btn-sm btn-ghost"
               onClick={() => {
                 setArama("");
-                setKullanici("");
+                kullaniciSec("");
               }}
             >
               Temizle

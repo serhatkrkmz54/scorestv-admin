@@ -52,17 +52,28 @@ export default function TeleskorSurumNotuClient() {
   const [dBaslik, setDBaslik] = useState("");
   const [dMetin, setDMetin] = useState("");
 
-  const yukle = useCallback(async () => {
+  // İlk yükleme efektten: yükleniyor zaten true başlıyor. Kaydet/düzelt/sil
+  // sonrası yenile()'den geçer ki "Yükleniyor…" eskisi gibi görünsün.
+  const yukle = useCallback(
+    () =>
+      apiTeleskorSurumNotlari()
+        .then(
+          (y) => {
+            setListe(y);
+            setHata(null);
+          },
+          (e) => {
+            setHata(e instanceof Error ? e.message : "Sürüm notları alınamadı.");
+          },
+        )
+        .finally(() => setYukleniyor(false)),
+    [],
+  );
+
+  const yenile = useCallback(() => {
     setYukleniyor(true);
-    try {
-      setListe(await apiTeleskorSurumNotlari());
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof Error ? e.message : "Sürüm notları alınamadı.");
-    } finally {
-      setYukleniyor(false);
-    }
-  }, []);
+    return yukle();
+  }, [yukle]);
 
   useEffect(() => {
     void yukle();
@@ -114,7 +125,7 @@ export default function TeleskorSurumNotuClient() {
       setYayinAt("");
       setEkler([]);
       setHata(null);
-      await yukle();
+      await yenile();
     } catch (e) {
       setHata(e instanceof Error ? e.message : "Kaydedilemedi.");
     } finally {
@@ -127,7 +138,7 @@ export default function TeleskorSurumNotuClient() {
       await apiTeleskorSurumNotuDuzelt(id, dBaslik.trim(), dMetin.trim());
       setDuzeltilen(null);
       setHata(null);
-      await yukle();
+      await yenile();
     } catch (e) {
       setHata(e instanceof Error ? e.message : "Düzeltilemedi.");
     }
@@ -138,7 +149,7 @@ export default function TeleskorSurumNotuClient() {
     try {
       await apiTeleskorSurumNotuSil(id);
       setHata(null);
-      await yukle();
+      await yenile();
     } catch (e) {
       setHata(e instanceof Error ? e.message : "Silinemedi.");
     }

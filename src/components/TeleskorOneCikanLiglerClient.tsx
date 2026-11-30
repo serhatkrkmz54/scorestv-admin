@@ -114,39 +114,47 @@ export default function TeleskorOneCikanLiglerClient() {
   const [sonuclar, setSonuclar] = useState<OneCikanLigAramaSatiri[]>([]);
   const [araniyor, setAraniyor] = useState(false);
 
-  const yukle = useCallback(async (hedefSpor: string) => {
-    setYukleniyor(true);
-    setHata(null);
-    try {
-      const y = await apiTeleskorOneCikanLigler(hedefSpor);
-      setSunucu(y);
-      setSatirlar(y.ligler.map(satiraCevir));
-      setKirli(false);
-      setGerekce("");
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Liste alınamadı.");
-    } finally {
-      setYukleniyor(false);
-    }
-  }, []);
+  // Durum yazımları yalnız söz zincirinin geri çağrılarında. Başlangıç
+  // yazımları (yükleniyor, hata) burada DEĞİL: ilk yüklemede zaten öyle
+  // başlıyor; spor değişiminde seçicinin olayı, "geri al"da `yenile` yazıyor.
+  const yukle = useCallback(
+    (hedefSpor: string): Promise<void> =>
+      apiTeleskorOneCikanLigler(hedefSpor)
+        .then((y) => {
+          setSunucu(y);
+          setSatirlar(y.ligler.map(satiraCevir));
+          setKirli(false);
+          setGerekce("");
+        })
+        .catch((e) => {
+          setHata(e instanceof ApiError ? e.message : "Liste alınamadı.");
+        })
+        .finally(() => setYukleniyor(false)),
+    [],
+  );
+
+  const yenile = useCallback(
+    (hedefSpor: string) => {
+      setYukleniyor(true);
+      setHata(null);
+      return yukle(hedefSpor);
+    },
+    [yukle],
+  );
 
   useEffect(() => {
     void yukle(spor);
-    setArama("");
-    setSonuclar([]);
   }, [spor, yukle]);
 
   // ARAMA BEKLETİCİSİ: her harfte istek atmak motora gereksiz yük.
   // Bayat sonuç ekrana BASILMIYOR — kutu değiştiyse atılıyor (uygulamanın
   // onboarding aramasındaki kararın aynısı).
+  // Sonuçların boşaltılması ve "Aranıyor…" açılışı kutunun olayında
+  // (`aramaDegisti`); burada yalnız geçerli metnin isteği.
   useEffect(() => {
     const q = arama.trim();
-    if (q.length < 2) {
-      setSonuclar([]);
-      return;
-    }
+    if (q.length < 2) return;
     let iptal = false;
-    setAraniyor(true);
     const zaman = setTimeout(async () => {
       try {
         const r = await apiTeleskorLigAra(spor, q);
@@ -162,6 +170,32 @@ export default function TeleskorOneCikanLiglerClient() {
       clearTimeout(zaman);
     };
   }, [arama, spor]);
+
+  function aramaDegisti(yeni: string) {
+    // Eski efektle aynı: yalnız metin gerçekten değişince; kısa metinde
+    // sonuçlar boşalır, geçerli metinde istek bekletilirken "Aranıyor…".
+    // Kısa metinde gösterge de kapanır: bekleyen istek iptal edildiği için
+    // kendisi kapatamıyordu ("Aranıyor…" asılı kalıyordu).
+    if (yeni !== arama) {
+      if (yeni.trim().length < 2) {
+        setSonuclar([]);
+        setAraniyor(false);
+      } else setAraniyor(true);
+    }
+    setArama(yeni);
+  }
+
+  function sporDegisti(yeni: string) {
+    setSpor(yeni);
+    // Eskiden efektte olan başlangıç yazımları: liste yükleniyor, kutu boşalır.
+    setYukleniyor(true);
+    setHata(null);
+    setArama("");
+    setSonuclar([]);
+    // Arama sıfırlanıyor; bekleyen istek iptal edilir, gösterge de kapanır
+    // (eskiden spor değişince "Aranıyor…" asılı kalıyordu).
+    setAraniyor(false);
+  }
 
   function tasi(i: number, yon: -1 | 1) {
     const hedef = i + yon;
@@ -255,7 +289,7 @@ export default function TeleskorOneCikanLiglerClient() {
             ) {
               return;
             }
-            setSpor(e.target.value);
+            sporDegisti(e.target.value);
           }}
         >
           {SPORLAR.map((s) => (
@@ -305,7 +339,7 @@ export default function TeleskorOneCikanLiglerClient() {
             <div className="muted">Yükleniyor…</div>
           ) : satirlar.length === 0 ? (
             <div className="muted">
-              Liste boş. Boş kaydedilirse .env'deki liste geçerli olur.
+              Liste boş. Boş kaydedilirse .env&apos;deki liste geçerli olur.
             </div>
           ) : (
             <div className="stack" style={{ gap: 6 }}>
@@ -384,7 +418,7 @@ export default function TeleskorOneCikanLiglerClient() {
               className="input"
               placeholder="Lig adı ara (en az 2 harf)"
               value={arama}
-              onChange={(e) => setArama(e.target.value)}
+              onChange={(e) => aramaDegisti(e.target.value)}
             />
           </div>
           {araniyor && <div className="muted">Aranıyor…</div>}
@@ -471,7 +505,7 @@ export default function TeleskorOneCikanLiglerClient() {
             <button
               className="btn btn-ghost"
               disabled={!kirli || kaydediliyor}
-              onClick={() => void yukle(spor)}
+              onClick={() => void yenile(spor)}
             >
               Değişiklikleri geri al
             </button>

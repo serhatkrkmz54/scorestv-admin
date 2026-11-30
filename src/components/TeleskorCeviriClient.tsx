@@ -103,34 +103,51 @@ export default function TeleskorCeviriClient() {
     };
   }, [arama]);
 
+  // Liste ölçütü değişince (sekme, arama, eksik süzgeci, dil) yükleme başlar: başlangıç
+  // yazımları efekt yerine çizim sırasında (ilk çizimde loading zaten true, hata null).
+  const [oncekiOlcut, setOncekiOlcut] = useState({ aktif, q, sadeceEksik, dil });
+  if (
+    oncekiOlcut.aktif !== aktif ||
+    oncekiOlcut.q !== q ||
+    oncekiOlcut.sadeceEksik !== sadeceEksik ||
+    oncekiOlcut.dil !== dil
+  ) {
+    setOncekiOlcut({ aktif, q, sadeceEksik, dil });
+    setLoading(true);
+    setHata(null);
+  }
+
+  // Durum yazımları yalnız söz geri çağrılarında (efektten çağrılıyor); "Daha fazla
+  // yükle" başlangıç yazımlarını kendisi yapar.
   const yukle = useCallback(
-    async (ekle = false) => {
-      setLoading(true);
-      setHata(null);
-      try {
-        if (aktif.startsWith("sozluk:")) {
-          setSozlukSatirlari(await apiCeviriSozluk(aktif.slice(7)));
+    (ekle = false) => {
+      let istek: Promise<void>;
+      if (aktif.startsWith("sozluk:")) {
+        istek = apiCeviriSozluk(aktif.slice(7)).then((l) => {
+          setSozlukSatirlari(l);
           setSatirlar([]);
           setToplam(0);
-        } else {
-          const offset = ekle ? satirlar.length : 0;
-          const s = await apiCeviriListe({
-            tur: aktif,
-            q,
-            sadeceEksik,
-            limit: SAYFA,
-            offset,
-            lang: dil,
-          });
+        });
+      } else {
+        const offset = ekle ? satirlar.length : 0;
+        istek = apiCeviriListe({
+          tur: aktif,
+          q,
+          sadeceEksik,
+          limit: SAYFA,
+          offset,
+          lang: dil,
+        }).then((s) => {
           setSatirlar((eski) => (ekle ? [...eski, ...s.satirlar] : s.satirlar));
           setToplam(s.toplam);
           setSozlukSatirlari([]);
-        }
-      } catch (e) {
-        setHata(e instanceof ApiError ? e.message : "Liste alınamadı.");
-      } finally {
-        setLoading(false);
+        });
       }
+      return istek
+        .catch((e) => {
+          setHata(e instanceof ApiError ? e.message : "Liste alınamadı.");
+        })
+        .finally(() => setLoading(false));
     },
     // satirlar.length bilerek DIŞARIDA: bağımlılık olsaydı her yüklemeden
     // sonra yeniden çalışır ve sonsuz döngü olurdu.
@@ -332,7 +349,11 @@ export default function TeleskorCeviriClient() {
                 <button
                   className="btn btn-sm"
                   disabled={loading}
-                  onClick={() => yukle(true)}
+                  onClick={() => {
+                    setLoading(true);
+                    setHata(null);
+                    void yukle(true);
+                  }}
                 >
                   {loading ? "Yükleniyor…" : "Daha fazla yükle"}
                 </button>
@@ -515,10 +536,13 @@ function DuzeltmeKutusu({
   const iptal = useRef(false);
 
   // Dışarıdan gelen değer değişirse (sayfa yenilendi, sekme değişti)
-  // kutu onu takip etmeli.
-  useEffect(() => {
+  // kutu onu takip etmeli. Efekt yerine çizim sırasında (React'in "prop
+  // değişince durumu ayarla" kalıbı).
+  const [oncekiBaslangic, setOncekiBaslangic] = useState(baslangic);
+  if (baslangic !== oncekiBaslangic) {
+    setOncekiBaslangic(baslangic);
     setDeger(baslangic);
-  }, [baslangic]);
+  }
 
   return (
     <input

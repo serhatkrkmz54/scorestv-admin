@@ -85,20 +85,32 @@ export default function TeleskorSaglikClient() {
     }
   }
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setVeri(await apiTeleskorSaglik());
-      setHata(null);
-    } catch (e) {
-      setHata(e instanceof ApiError ? e.message : "Rapor alınamadı.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // İlk yükleme efektten: durum yalnız sözün geri çağrılarında yazılıyor
+  // (react-hooks/set-state-in-effect). `loading` zaten true başlıyor;
+  // elle tazeleme `yenile` ile (önce yükleniyor durumunu açıyor).
+  const load = useCallback(
+    () =>
+      apiTeleskorSaglik()
+        .then(
+          (r) => {
+            setVeri(r);
+            setHata(null);
+          },
+          (e) => {
+            setHata(e instanceof ApiError ? e.message : "Rapor alınamadı.");
+          },
+        )
+        .finally(() => setLoading(false)),
+    [],
+  );
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  const yenile = useCallback(() => {
+    setLoading(true);
+    return load();
   }, [load]);
 
   const motor = veri?.motorDurumu;
@@ -115,7 +127,7 @@ export default function TeleskorSaglikClient() {
             adımı ve yanlışlıkla basılması süren bir ölçümü bozardı.
           </div>
         </div>
-        <button className="btn" disabled={loading} onClick={load}>
+        <button className="btn" disabled={loading} onClick={yenile}>
           {loading ? "Yükleniyor…" : "Yenile"}
         </button>
       </div>

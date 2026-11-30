@@ -22,6 +22,7 @@ import type {
   KadroTakimKadrosu,
   KadroTakimOzeti,
 } from "@/lib/types";
+import { govdeKaydirmasiniKilitle } from "@/lib/kaydirma-kilidi";
 
 /**
  * KADRO MASASI — takım kadrosunda elle düzeltme (motor V105).
@@ -135,13 +136,28 @@ export default function TeleskorKadroClient() {
   const formKutusu = useRef<HTMLDivElement>(null);
   const mesajKutusu = useRef<HTMLDivElement>(null);
 
+  // ARAMA KUTULARI: kısa metinde sonuçların boşaltılması kutunun olayında
+  // (eskiden efektteydi; kutuyu boşaltan öbür yollar sonuçları zaten siliyor).
+  // Efektlerde yalnız geçerli metnin bekletilmiş isteği kalıyor.
+  function ligAramasiDegisti(yeni: string) {
+    setLigAramasi(yeni);
+    if (yeni.trim().length < 2) setLigSecenekleri([]);
+  }
+
+  function takimAramasiDegisti(yeni: string) {
+    setTakimArama(yeni);
+    if (yeni.trim().length < 2) setTakimSonuclari([]);
+  }
+
+  function oyuncuAramasiDegisti(yeni: string) {
+    setOyuncuArama(yeni);
+    if (yeni.trim().length < 2) setOyuncuSonuclari([]);
+  }
+
   // --- lig arama (350 ms bekletici; bayat sonuç ekrana basılmıyor) ---
   useEffect(() => {
     const q = ligAramasi.trim();
-    if (q.length < 2) {
-      setLigSecenekleri([]);
-      return;
-    }
+    if (q.length < 2) return;
     let iptal = false;
     const z = setTimeout(async () => {
       try {
@@ -160,10 +176,7 @@ export default function TeleskorKadroClient() {
   // --- taşıma: hedef takım araması ---
   useEffect(() => {
     const q = takimArama.trim();
-    if (q.length < 2) {
-      setTakimSonuclari([]);
-      return;
-    }
+    if (q.length < 2) return;
     let iptal = false;
     const z = setTimeout(async () => {
       try {
@@ -182,10 +195,7 @@ export default function TeleskorKadroClient() {
   // --- ekleme: oyuncu araması ---
   useEffect(() => {
     const q = oyuncuArama.trim();
-    if (q.length < 2) {
-      setOyuncuSonuclari([]);
-      return;
-    }
+    if (q.length < 2) return;
     let iptal = false;
     const z = setTimeout(async () => {
       try {
@@ -214,14 +224,17 @@ export default function TeleskorKadroClient() {
     }
   }, []);
 
+  // Durum yazımları yalnız söz zincirinin geri çağrılarında: efektten
+  // çağrıldığında gövdede eşzamanlı setState olmasın.
   const defteriYukle = useCallback(
-    async (ligId: number | null, kapali: boolean) => {
-      try {
-        setDefter(await apiKadroDuzeltmeler(ligId, kapali));
-      } catch {
-        setDefter([]);
-      }
-    },
+    (ligId: number | null, kapali: boolean): Promise<void> =>
+      apiKadroDuzeltmeler(ligId, kapali)
+        .then((d) => {
+          setDefter(d);
+        })
+        .catch(() => {
+          setDefter([]);
+        }),
     [],
   );
 
@@ -314,11 +327,10 @@ export default function TeleskorKadroClient() {
       }
     };
     window.addEventListener("keydown", onKey);
-    const oncekiOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const kilidiAc = govdeKaydirmasiniKilitle();
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = oncekiOverflow;
+      kilidiAc();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [acik, form]);
@@ -480,7 +492,7 @@ export default function TeleskorKadroClient() {
           className="input"
           placeholder="Lig ara (en az 2 harf) — örn. 3. Lig"
           value={ligAramasi}
-          onChange={(e) => setLigAramasi(e.target.value)}
+          onChange={(e) => ligAramasiDegisti(e.target.value)}
         />
 
         {ligSecenekleri.length > 0 && (
@@ -763,12 +775,12 @@ export default function TeleskorKadroClient() {
                   forma={forma}
                   setForma={setForma}
                   takimArama={takimArama}
-                  setTakimArama={setTakimArama}
+                  setTakimArama={takimAramasiDegisti}
                   takimSonuclari={takimSonuclari}
                   hedefTakim={hedefTakim}
                   setHedefTakim={setHedefTakim}
                   oyuncuArama={oyuncuArama}
-                  setOyuncuArama={setOyuncuArama}
+                  setOyuncuArama={oyuncuAramasiDegisti}
                   oyuncuSonuclari={oyuncuSonuclari}
                   seciliOyuncu={seciliOyuncu}
                   setSeciliOyuncu={setSeciliOyuncu}
