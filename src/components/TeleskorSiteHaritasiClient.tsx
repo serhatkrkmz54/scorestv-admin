@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import {
   apiSiteHaritasi,
@@ -49,6 +49,8 @@ function sekmeOku(): Sekme {
   const s = new URLSearchParams(window.location.search).get("sekme");
   return SEKMELER.some((x) => x.kod === s) ? (s as Sekme) : "kurallar";
 }
+const abonelikYok = () => () => {};
+const sunucudaSekme = (): Sekme => "kurallar";
 
 /**
  * SİTE HARİTASI (3 Ekim) — arama motorlarına verilen haritanın ayarları.
@@ -62,17 +64,16 @@ export default function TeleskorSiteHaritasiClient() {
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [yukleniyor, setYukleniyor] = useState(true);
-  const [sekme, setSekme] = useState<Sekme>("kurallar");
+  // Açılışta sekme adresten (eskiden açılış efekti state'e yazıyordu; sunucuda ve
+  // hidrasyonda "kurallar", ardından adresteki); bir sekmeye basılınca o seçim.
+  const [sekmeSecim, setSekmeSecim] = useState<Sekme | null>(null);
+  const adrestekiSekme = useSyncExternalStore(abonelikYok, sekmeOku, sunucudaSekme);
+  const sekme = sekmeSecim ?? adrestekiSekme;
   /** İnceleme → "Başlığını düzenle": Sayfa başlıkları sekmesi bu adresle açılır. */
   const [duzenlenecek, setDuzenlenecek] = useState<string | null>(null);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- adres çubuğundan tek seferlik okuma (kasıtlı)
-    setSekme(sekmeOku());
-  }, []);
-
   function sekmeSec(s: Sekme) {
-    setSekme(s);
+    setSekmeSecim(s);
     const u = new URL(window.location.href);
     if (s === "kurallar") u.searchParams.delete("sekme");
     else u.searchParams.set("sekme", s);

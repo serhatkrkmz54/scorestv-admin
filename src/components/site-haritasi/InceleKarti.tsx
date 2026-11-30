@@ -163,27 +163,44 @@ function DosyaKarti({ yol, setYol, kapat }: { yol: string; setYol: (y: string) =
   const [q, setQ] = useState("");
   const [dosya, setDosya] = useState<SiteHaritasiDosyasi | null>(null);
   const [hata, setHata] = useState<string | null>(null);
-  const [mesgul, setMesgul] = useState(false);
+  // Pencere açılır açılmaz dosya okunuyor (aşağıdaki efekt): mesgul true başlıyor.
+  const [mesgul, setMesgul] = useState(true);
 
-  const ac = useCallback(async (y: string, aranan: string) => {
+  // Durum yazımları yalnız söz geri çağrılarında (efektten de çağrılıyor);
+  // başlangıç yazımları ac'ta ya da yol değişiminde çizimde.
+  const getir = useCallback(
+    (y: string, aranan: string) =>
+      apiSiteHaritasiDosya(y, aranan)
+        .then(
+          (d) => setDosya(d),
+          (e) => {
+            setDosya(null);
+            setHata(hataMetni(e, "Dosya okunamadı."));
+          },
+        )
+        .finally(() => setMesgul(false)),
+    [],
+  );
+
+  function ac(y: string, aranan: string) {
     setMesgul(true);
     setHata(null);
-    try {
-      setDosya(await apiSiteHaritasiDosya(y, aranan));
-    } catch (e) {
-      setDosya(null);
-      setHata(hataMetni(e, "Dosya okunamadı."));
-    } finally {
-      setMesgul(false);
-    }
-  }, []);
+    return getir(y, aranan);
+  }
 
-  // Özetteki "Önizle" ya da dizindeki bir dosyaya tıklanınca.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- dışarıdan seçilen dosya kutuya yazılır (kasıtlı)
+  // Özetteki "Önizle" ya da dizindeki bir dosyaya tıklanınca yol değişir: kutu yeni
+  // yolu gösterir ve okuma başlar. Çizim sırasında ayarlanır (React'in "prop
+  // değişince durumu ayarla" kalıbı); eski dosya yenisi gelene kadar ekranda kalır.
+  const [gosterilenYol, setGosterilenYol] = useState(yol);
+  if (yol !== gosterilenYol) {
+    setGosterilenYol(yol);
     setGirdi(yol);
-    void ac(yol, "");
-  }, [yol, ac]);
+    setMesgul(true);
+    setHata(null);
+  }
+  useEffect(() => {
+    void getir(yol, "");
+  }, [yol, getir]);
 
   function dosyaYolu(adres: string): string | null {
     const y = yolaCevir(adres);

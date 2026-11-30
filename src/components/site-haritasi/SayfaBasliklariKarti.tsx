@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { apiSayfaMetaListe, apiSayfaMetaSil, apiSayfaMetaYaz, apiSiteHaritasiDenetle } from "@/lib/api-client";
 import type { SayfaMetaListesi } from "@/lib/types";
@@ -19,6 +19,8 @@ function uzunluk(metin: string, [alt, ust]: [number, number]): { metin: string; 
   if (n > ust) return { metin: `${n} karakter (arama sonucunda kesilebilir; ${alt}-${ust} önerilir)`, uyari: true };
   return { metin: `${n} karakter`, uyari: false };
 }
+
+type SayfaKaydi = { baslik?: string | null; aciklama?: string | null; not?: string | null };
 
 /**
  * SAYFA BAŞLIKLARI (V74): tek bir sayfanın başlığını ve/veya açıklamasını elle
@@ -40,7 +42,8 @@ export default function SayfaBasliklariKarti({
   const [simdiki, setSimdiki] = useState<{ baslik: string | null; aciklama: string | null } | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
-  const [mesgul, setMesgul] = useState(false);
+  // İnceleme'den adresle gelinince açılışta sayfa okunuyor (aşağıdaki efekt).
+  const [mesgul, setMesgul] = useState(() => Boolean(ilkAdres?.trim()));
 
   const [q, setQ] = useState("");
   const [sayfa, setSayfa] = useState(0);
@@ -71,67 +74,89 @@ export default function SayfaBasliklariKarti({
     setListeHata(null);
   }
 
+  // q yazılırken değil, Enter/Ara ile aranır: sayfa değişince o anki arama metniyle
+  // yüklenir. Etki olayı q'yu okur ama efektin bağımlılığı değildir.
+  const sayfaYukle = useEffectEvent((s: number) => {
+    void listeYukle(q, s);
+  });
   useEffect(() => {
-    void listeYukle(q, sayfa);
-    // q yazılırken değil, Enter/Ara ile aranır.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sayfa, listeYukle]);
+    sayfaYukle(sayfa);
+  }, [sayfa]);
 
-  /** Sayfayı okuyup canonical yolunu ve şu anki başlık/açıklamayı getirir. */
-  const getir = useCallback(
-    async (a: string, kayit?: { baslik?: string | null; aciklama?: string | null; not?: string | null }) => {
-      const ham = a.trim();
-      if (!ham) return;
-      setMesgul(true);
-      setHata(null);
-      setBilgi(null);
-      try {
-        const d = await apiSiteHaritasiDenetle(ham);
-        if (d.durum !== 200) {
-          setHata(`Sayfa ${d.durum} döndü; yalnız açılan sayfaların başlığı düzenlenebilir.`);
-          setYol(null);
-          return;
-        }
-        const canonical = d.canonical ? yolaCevir(d.canonical) : null;
-        const y = canonical ?? d.yol.replace(/\?.*$/, "");
-        setYol(y);
-        setSimdiki({ baslik: d.baslik ?? null, aciklama: d.aciklama ?? null });
-        if (d.metaRobots && /noindex/i.test(d.metaRobots)) {
-          setBilgi("Bu sayfa arama motorlarına kapalı (noindex); başlığı aramada görünmez.");
-        } else if (canonical && canonical !== d.yol.replace(/\?.*$/, "")) {
-          setBilgi(`Bu adresin asıl (canonical) adresi ${y}; kayıt o adres için yazılır.`);
-        }
-        // Bu yol için kayıt varsa onunla doldur (yoksa boş = sitenin kendi değeri).
-        let k = kayit;
-        if (!k) {
-          try {
-            k = (await apiSayfaMetaListe(y, 0)).kayitlar.find((x) => x.yol === y);
-          } catch {
-            k = undefined;
+  /**
+   * Sayfayı okuyup canonical yolunu ve şu anki başlık/açıklamayı getirir. Durum
+   * yazımları yalnız söz geri çağrılarında (açılışta efektten de çağrılıyor);
+   * başlangıç yazımları getir'de ya da adres değişiminde çizimde.
+   */
+  const oku = useCallback(
+    (ham: string, kayit?: SayfaKaydi) =>
+      apiSiteHaritasiDenetle(ham)
+        .then(async (d) => {
+          if (d.durum !== 200) {
+            setHata(`Sayfa ${d.durum} döndü; yalnız açılan sayfaların başlığı düzenlenebilir.`);
+            setYol(null);
+            return;
           }
-        }
-        if (k) setBilgi((b) => b ?? "Bu sayfa için elle yazılmış başlık/açıklama var; aşağıda düzenleyebilirsiniz.");
-        setBaslik(k?.baslik ?? "");
-        setAciklama(k?.aciklama ?? "");
-        setNot(k?.not ?? "");
-      } catch (e) {
-        setHata(hataMetni(e, "Sayfa okunamadı."));
-        setYol(null);
-      } finally {
-        setMesgul(false);
-      }
-    },
+          const canonical = d.canonical ? yolaCevir(d.canonical) : null;
+          const y = canonical ?? d.yol.replace(/\?.*$/, "");
+          setYol(y);
+          setSimdiki({ baslik: d.baslik ?? null, aciklama: d.aciklama ?? null });
+          if (d.metaRobots && /noindex/i.test(d.metaRobots)) {
+            setBilgi("Bu sayfa arama motorlarına kapalı (noindex); başlığı aramada görünmez.");
+          } else if (canonical && canonical !== d.yol.replace(/\?.*$/, "")) {
+            setBilgi(`Bu adresin asıl (canonical) adresi ${y}; kayıt o adres için yazılır.`);
+          }
+          // Bu yol için kayıt varsa onunla doldur (yoksa boş = sitenin kendi değeri).
+          let k = kayit;
+          if (!k) {
+            try {
+              k = (await apiSayfaMetaListe(y, 0)).kayitlar.find((x) => x.yol === y);
+            } catch {
+              k = undefined;
+            }
+          }
+          if (k) setBilgi((b) => b ?? "Bu sayfa için elle yazılmış başlık/açıklama var; aşağıda düzenleyebilirsiniz.");
+          setBaslik(k?.baslik ?? "");
+          setAciklama(k?.aciklama ?? "");
+          setNot(k?.not ?? "");
+        })
+        .catch((e) => {
+          setHata(hataMetni(e, "Sayfa okunamadı."));
+          setYol(null);
+        })
+        .finally(() => setMesgul(false)),
     [],
   );
 
-  // Başka sekmeden (İnceleme → "Başlığını düzenle") gelinince.
-  useEffect(() => {
+  function getir(a: string, kayit?: SayfaKaydi) {
+    const ham = a.trim();
+    if (!ham) return;
+    setMesgul(true);
+    setHata(null);
+    setBilgi(null);
+    return oku(ham, kayit);
+  }
+
+  // Başka sekmeden (İnceleme → "Başlığını düzenle") gelinince adres kutuya yazılır ve
+  // sayfa okunur. Açılışta kutu ve mesgul useState'te zaten bu adresle başlıyor;
+  // adres sonradan değişirse çizim sırasında ayarlanır (React'in "prop değişince
+  // durumu ayarla" kalıbı). Okuma efektte.
+  const [gelenAdres, setGelenAdres] = useState(ilkAdres);
+  if (ilkAdres !== gelenAdres) {
+    setGelenAdres(ilkAdres);
     if (ilkAdres) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- dışarıdan gelen adres kutuya yazılır (kasıtlı)
       setAdres(ilkAdres);
-      void getir(ilkAdres);
+      if (ilkAdres.trim()) {
+        setMesgul(true);
+        setHata(null);
+        setBilgi(null);
+      }
     }
-  }, [ilkAdres, getir]);
+  }
+  useEffect(() => {
+    const ham = ilkAdres?.trim();
+    if (ham) void oku(ham);
+  }, [ilkAdres, oku]);
 
   async function kaydet() {
     if (!yol) return;
