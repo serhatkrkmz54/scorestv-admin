@@ -3286,6 +3286,27 @@ table.data-table {
   }
 }
 
+/* MAĞAZA DÜĞMELERİ (1 Aralık 2026) — üst çubuğun sağında, kullanıcının
+   solunda. Dar ekranda yazı düşer, logolu yuvarlak düğme kalır (yine
+   tıklanır); hızlı erişim bağlantısının aksine hiç gizlenmez. */
+.topbar-magaza {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 1280px) {
+  .topbar-magaza .topbar-quick-link {
+    padding: 0;
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+  }
+  .topbar-magaza-ad {
+    display: none;
+  }
+}
+
 /* ÜRÜN AYRACI — menüde buradan sonrası BAŞKA BİR ÜRÜN (Teleskor).
    Üstündeki bölümler ScoresTV'nin; altındaki ayrı sunucu, ayrı
    veritabanı, ayrı üye tablosu. Bölüm başlıkları aynı biçimde
