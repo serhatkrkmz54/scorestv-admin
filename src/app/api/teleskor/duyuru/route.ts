@@ -3,6 +3,7 @@ import { checkSameOrigin } from "@/lib/origin-check";
 import { teleskorJson } from "@/lib/teleskor";
 import { teleskorAdmin, teleskorResponse } from "@/lib/teleskor-guard";
 import type { DuyuruKaydi, DuyuruIstegi } from "@/lib/types";
+import { platformDegeri } from "@/lib/duyuru-platform";
 
 /**
  * DUYURU — geçmiş liste.
@@ -31,6 +32,10 @@ export async function GET() {
  * Gövdede "kime" diye bir alan yok: kitleyi sunucu TÜRDEN belirliyor.
  * Panelden seçilebilseydi "kampanyayı herkese gönder" tek tık olurdu ve
  * 6563'ün koruduğu şey bir arayüz tercihine bırakılmış olurdu.
+ *
+ * <h3>PLATFORM YALNIZ DARALTIR (V93)</h3>
+ * "Yalnız iOS / yalnız Android" kitleyi küçültür, büyütemez: kampanya yine
+ * yalnız rıza verenlere, o kümenin seçilen platformdaki cihazlarına gider.
  */
 export async function POST(req: NextRequest) {
   const bad = checkSameOrigin(req);
@@ -52,6 +57,7 @@ export async function POST(req: NextRequest) {
       baslik: payload.baslik,
       metin: payload.metin,
       hedefYol: payload.hedefYol ?? null,
+      platform: platformDegeri(payload.platform),
     }),
   });
   if (r.ok) return NextResponse.json(r.body);

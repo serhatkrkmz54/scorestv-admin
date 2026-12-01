@@ -903,9 +903,11 @@ export async function apiTeleskorDuyurular(): Promise<DuyuruKaydi[]> {
 /** "Bu duyuru kaç kişiye gider?" — gönder düğmesinden önceki tek soru. */
 export async function apiTeleskorDuyuruOnizleme(
   tur: string,
+  platform?: string,
 ): Promise<DuyuruOnizleme> {
+  const p = platform ? `&platform=${encodeURIComponent(platform)}` : "";
   const res = await fetch(
-    `/api/teleskor/duyuru/onizleme?tur=${encodeURIComponent(tur)}`,
+    `/api/teleskor/duyuru/onizleme?tur=${encodeURIComponent(tur)}${p}`,
     { method: "GET" },
   );
   return parse<DuyuruOnizleme>(res);

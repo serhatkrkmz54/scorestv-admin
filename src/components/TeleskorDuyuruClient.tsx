@@ -7,8 +7,14 @@ import {
   apiTeleskorDuyuruGonder,
   ApiError,
 } from "@/lib/api-client";
-import type { DuyuruKaydi, DuyuruOnizleme, DuyuruTuru } from "@/lib/types";
+import type {
+  DuyuruKaydi,
+  DuyuruOnizleme,
+  DuyuruPlatform,
+  DuyuruTuru,
+} from "@/lib/types";
 import { formatDate } from "@/lib/format";
+import { platformAdi } from "@/lib/duyuru-platform";
 
 /**
  * DUYURULAR — yöneticinin kullanıcılara ulaşabildiği tek kanal.
@@ -25,6 +31,11 @@ import { formatDate } from "@/lib/format";
  * belirliyor. Ticari ileti yalnız açık rıza verenlere gidiyor (6563) ve
  * seçilebilir olsaydı "kampanyayı herkese gönder" tek tık olurdu — kanunun
  * koruduğu şey bir arayüz tercihine bırakılmış olurdu.
+ *
+ * <h3>PLATFORM YALNIZ DARALTIR (V93, 1 Aralık 2026)</h3>
+ * "Herkese / Yalnız iOS / Yalnız Android" seçimi kitleyi küçültür,
+ * büyütemez: kampanya yine yalnız rıza verenlere gider. Platformlu gönderim
+ * cihaz cihaz yapıldığı için önizlemedeki sayı kesin.
  */
 export default function TeleskorDuyuruClient() {
   const [kayitlar, setKayitlar] = useState<DuyuruKaydi[]>([]);
@@ -32,6 +43,7 @@ export default function TeleskorDuyuruClient() {
   const [hata, setHata] = useState<string | null>(null);
 
   const [tur, setTur] = useState<DuyuruTuru>("DUYURU");
+  const [platform, setPlatform] = useState<"" | DuyuruPlatform>("");
   const [baslik, setBaslik] = useState("");
   const [metin, setMetin] = useState("");
   const [hedefYol, setHedefYol] = useState("");
@@ -67,11 +79,12 @@ export default function TeleskorDuyuruClient() {
     return load();
   }, [load]);
 
-  // ÖNİZLEME TÜR DEĞİŞİNCE TAZELENİYOR: "kaç kişiye gider" sorusunun
-  // cevabı türe bağlı ve yönetici gönderirken bunu görmüş olmalı.
+  // ÖNİZLEME TÜR YA DA PLATFORM DEĞİŞİNCE TAZELENİYOR: "kaç kişiye
+  // gider" sorusunun cevabı ikisine bağlı ve yönetici gönderirken bunu
+  // görmüş olmalı.
   useEffect(() => {
     let iptal = false;
-    apiTeleskorDuyuruOnizleme(tur)
+    apiTeleskorDuyuruOnizleme(tur, platform || undefined)
       .then((o) => {
         if (!iptal) setOnizleme(o);
       })
@@ -81,7 +94,7 @@ export default function TeleskorDuyuruClient() {
     return () => {
       iptal = true;
     };
-  }, [tur]);
+  }, [tur, platform]);
 
   async function gonder() {
     setGonderiliyor(true);
@@ -92,6 +105,7 @@ export default function TeleskorDuyuruClient() {
         baslik: baslik.trim(),
         metin: metin.trim(),
         hedefYol: hedefYol.trim() || undefined,
+        platform: platform || undefined,
       });
       setBaslik("");
       setMetin("");
@@ -110,6 +124,13 @@ export default function TeleskorDuyuruClient() {
 
   const dolu = baslik.trim().length > 0 && metin.trim().length > 0;
   const kapali = onizleme?.fcmHazir === false;
+  // ÖNİZLEME SEÇİMLE EŞLEŞMEDEN ONAY YOK: tür ya da platform değişince yeni
+  // sayı birkaç yüz ms sonra geliyor; arada onay metni ESKİ kitleyi
+  // ("herkese") gösterip yeni seçimle gönderime izin verirdi.
+  const onizlemeGuncel =
+    onizleme != null &&
+    onizleme.tur === tur &&
+    (onizleme.platform ?? "") === platform;
 
   return (
     <div className="stack">
@@ -158,6 +179,28 @@ export default function TeleskorDuyuruClient() {
           </select>
         </div>
 
+        <div className="field" style={{ maxWidth: 420 }}>
+          <label className="label">Platform</label>
+          <select
+            className="select"
+            value={platform}
+            onChange={(e) => {
+              setPlatform(e.target.value as "" | DuyuruPlatform);
+              // Platform değişince de onay sıfırlanıyor: "yalnız iOS"
+              // diye onaylanan metin herkese gitmesin.
+              setOnay(false);
+            }}
+          >
+            <option value="">Herkese (iOS ve Android)</option>
+            <option value="IOS">Yalnız iOS (iPhone / iPad)</option>
+            <option value="ANDROID">Yalnız Android</option>
+          </select>
+          <div className="muted" style={{ fontSize: 11.5 }}>
+            Platform seçimi kitleyi yalnız daraltır. Uygulamanın gelen
+            kutusunda da yalnız o platformda görünür.
+          </div>
+        </div>
+
         {onizleme && (
           <div
             className={onizleme.ticari ? "alert alert-error" : "alert"}
@@ -168,12 +211,14 @@ export default function TeleskorDuyuruClient() {
               {onizleme.kitle == null
                 ? "bilinmiyor"
                 : `${onizleme.kitle} cihaz`}
+              {onizleme.platform && ` (${platformAdi(onizleme.platform)})`}
             </b>
             <div style={{ marginTop: 4 }}>{onizleme.aciklama}</div>
             {onizleme.ticari && (
               <div style={{ marginTop: 6 }}>
-                Hedef kitle <b>seçilemez</b>: ticari ileti yalnız açık rıza
-                verenlere gider. Hizmete ilişkin bilgilendirme (bakım, arıza,
+                Hedef kitle <b>genişletilemez</b>: ticari ileti yalnız açık
+                rıza verenlere gider; platform seçimi bu kümeyi yalnız
+                daraltır. Hizmete ilişkin bilgilendirme (bakım, arıza,
                 sürüm) ticari ileti değildir — onu <i>Hizmet duyurusu</i>{" "}
                 olarak gönder, herkese ulaşsın.
               </div>
@@ -262,7 +307,7 @@ export default function TeleskorDuyuruClient() {
           <input
             type="checkbox"
             checked={onay}
-            disabled={!dolu || kapali}
+            disabled={!dolu || kapali || !onizlemeGuncel}
             onChange={(e) => setOnay(e.target.checked)}
             style={{ marginTop: 2 }}
           />
@@ -270,7 +315,7 @@ export default function TeleskorDuyuruClient() {
             Metni okudum. Bu bildirimin{" "}
             {onizleme?.kitle == null
               ? "uygulamayı kurmuş herkese"
-              : `${onizleme.kitle} cihaza`}{" "}
+              : `${onizleme.kitle} ${onizleme.platform ? platformAdi(onizleme.platform) + " " : ""}cihaza`}{" "}
             gideceğini ve <b>geri alınamayacağını</b> biliyorum.
           </span>
         </label>
@@ -278,7 +323,7 @@ export default function TeleskorDuyuruClient() {
         <div style={{ marginTop: 10 }}>
           <button
             className="btn btn-primary"
-            disabled={!dolu || !onay || gonderiliyor || kapali}
+            disabled={!dolu || !onay || gonderiliyor || kapali || !onizlemeGuncel}
             onClick={gonder}
           >
             {gonderiliyor ? "Gönderiliyor…" : "Gönder"}
@@ -300,6 +345,7 @@ export default function TeleskorDuyuruClient() {
                 <tr>
                   <th style={{ width: 150 }}>Tarih</th>
                   <th style={{ width: 110 }}>Tür</th>
+                  <th style={{ width: 90 }}>Platform</th>
                   <th>Başlık</th>
                   <th style={{ width: 120 }}>Durum</th>
                   <th style={{ textAlign: "right", width: 90 }}>Hedef</th>
@@ -318,6 +364,13 @@ export default function TeleskorDuyuruClient() {
                       >
                         {d.tur === "KAMPANYA" ? "Ticari" : "Hizmet"}
                       </span>
+                    </td>
+                    <td style={{ fontSize: 12 }}>
+                      {d.platform ? (
+                        <span className="badge badge-lang">{platformAdi(d.platform)}</span>
+                      ) : (
+                        <span className="muted">Herkese</span>
+                      )}
                     </td>
                     <td>
                       <div style={{ fontSize: 13, fontWeight: 600 }}>

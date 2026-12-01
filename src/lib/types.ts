@@ -1017,6 +1017,14 @@ export interface TeleskorDestekYazismasi {
  */
 export type DuyuruTuru = "DUYURU" | "KAMPANYA";
 
+/**
+ * PLATFORM (V93, 1 Aralık 2026): boş = herkese; IOS / ANDROID = yalnız o
+ * platformun cihazlarına. Kitleyi yalnız DARALTIR — kampanya yine yalnız
+ * rıza verenlere gider. Platformlu duyuru konuya değil cihaz cihaz gider,
+ * o yüzden sayısı kesin.
+ */
+export type DuyuruPlatform = "IOS" | "ANDROID";
+
 export interface DuyuruOnizleme {
   tur: DuyuruTuru;
   ticari: boolean;
@@ -1029,6 +1037,8 @@ export interface DuyuruOnizleme {
    */
   kitle?: number | null;
   aciklama: string;
+  /** Seçilen platform; herkese ise gelmez. */
+  platform?: DuyuruPlatform | null;
 }
 
 export interface DuyuruKaydi {
@@ -1037,6 +1047,8 @@ export interface DuyuruKaydi {
   baslik: string;
   metin: string;
   hedefYol: string | null;
+  /** V93: herkese gönderilmişse gelmez (eski kayıtların hepsi). */
+  platform?: DuyuruPlatform | null;
   /** GONDERILIYOR | TAMAM | HATA */
   durum: string;
   /** Konu yayınında bilinmiyor → gelmez. */
@@ -1054,6 +1066,8 @@ export interface DuyuruIstegi {
   baslik: string;
   metin: string;
   hedefYol?: string;
+  /** Boş = herkese. */
+  platform?: DuyuruPlatform;
 }
 
 /**
