@@ -122,6 +122,9 @@ export const OLAY_TR: Record<string, string> = {
   WIDGET_SITESI_DEGISTI: "Widget sitesi değişti",
   SAYFA_META_DEGISTI: "Sayfa başlığı/açıklaması değişti",
   KDD_HAVUZ_DEGISTI: "Kim Daha Değerli? havuzu değişti",
+  PREMIUM_UYELIK_VERILDI: "Premium üyelik verildi / süresi değişti",
+  PREMIUM_UYELIK_ALINDI: "Premium üyelik kaldırıldı",
+  PREMIUM_REHBER_YONETILDI: "Premium rehberine yönetici işlemi",
 
   // Bakım
   AUDIT_LOG_PRUNED: "Eski kayıtlar silindi",
@@ -183,6 +186,9 @@ export const YONETICI_OLAYLARI = [
   "WIDGET_SITESI_DEGISTI",
   "SAYFA_META_DEGISTI",
   "KDD_HAVUZ_DEGISTI",
+  "PREMIUM_UYELIK_VERILDI",
+  "PREMIUM_UYELIK_ALINDI",
+  "PREMIUM_REHBER_YONETILDI",
   "BILDIRIM_UZLASTIRILDI",
   "SAYAC_SIFIRLANDI",
   "AUDIT_LOG_VIEWED",
@@ -221,6 +227,7 @@ export const KONU_TR: Record<string, string> = {
   siparis: "Sipariş",
   user: "Hesap",
   not: "İç not",
+  "premium-rehber": "Premium rehberi (maç)",
 };
 
 /** Öneksiz konular (tek kelime) — panelin hangi masasında yapıldı. */

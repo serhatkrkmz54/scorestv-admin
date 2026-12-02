@@ -25,8 +25,11 @@ function tarih(iso: string | null | undefined): string {
  * görünmüyordu). Pencere aynı oturumda son yazılan gerekçeyle açılır:
  * birkaç satırı aynı sebeple değiştiren yönetici tekrar yazmasın.
  * "Varsayılana dön" satırı siler: .env değeri geri gelir.
+ *
+ * <p>{@code grup} verilirse yalnız o grup çizilir (Premium sayfası kendi
+ * grubunu gömüyor; aynı satırlar, aynı gerekçe ve denetim akışı).
  */
-export default function TeleskorAyarlarClient() {
+export default function TeleskorAyarlarClient({ grup }: { grup?: string } = {}) {
   const [liste, setListe] = useState<UygulamaAyari[]>([]);
   const [taslak, setTaslak] = useState<Record<string, string>>({});
   const [sonGerekce, setSonGerekce] = useState("");
@@ -63,12 +66,13 @@ export default function TeleskorAyarlarClient() {
   const gruplar = useMemo(() => {
     const m = new Map<string, UygulamaAyari[]>();
     for (const a of liste) {
+      if (grup && a.grup !== grup) continue;
       const g = m.get(a.grup) ?? [];
       g.push(a);
       m.set(a.grup, g);
     }
     return [...m.entries()];
-  }, [liste]);
+  }, [liste, grup]);
 
   const guncelle = (yeni: UygulamaAyari) => {
     setListe((l) => l.map((a) => (a.anahtar === yeni.anahtar ? yeni : a)));
@@ -114,6 +118,7 @@ export default function TeleskorAyarlarClient() {
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
+      {!grup && (
       <div className="card">
         <div className="card-pad">
           <div className="card-title">Uygulama ayarları</div>
@@ -130,6 +135,7 @@ export default function TeleskorAyarlarClient() {
           </div>
         </div>
       </div>
+      )}
 
       {hata && <div className="alert alert-error">{hata}</div>}
       {bilgi && <div className="alert alert-success">{bilgi}</div>}
@@ -199,6 +205,22 @@ export default function TeleskorAyarlarClient() {
                             />
                             <span>{deger === "true" ? "Açık" : "Kapalı"}</span>
                           </label>
+                        ) : a.secenekler && a.secenekler.length > 0 ? (
+                          <select
+                            className="select"
+                            value={deger}
+                            disabled={mesgulMu}
+                            onChange={(e) =>
+                              setTaslak((t) => ({ ...t, [a.anahtar]: e.target.value }))
+                            }
+                          >
+                            {!a.secenekler.includes(deger) && <option value={deger}>{deger || "(boş)"}</option>}
+                            {a.secenekler.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
                         ) : a.tur === "INT" ? (
                           <input
                             className="input"

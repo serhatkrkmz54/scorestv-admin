@@ -1187,6 +1187,8 @@ export interface UygulamaAyari {
   guncelleyen: number | null;
   enAz: number | null;
   enCok: number | null;
+  /** Yalnız bu değerler geçerliyse liste (açılır liste çizilir); serbest metinde yok (V97). */
+  secenekler?: string[] | null;
 }
 
 export interface UygulamaAyariIstegi {
@@ -2181,4 +2183,214 @@ export interface OyuncuBiyografiDurumu {
   oyuncu: OyuncuDuzeltmeOyuncu;
   guncel?: OyuncuBiyografiSurumu;
   gecmis: OyuncuBiyografiSurumu[];
+}
+
+
+// ---- TELE SKOR PREMIUM yönetimi (api-1 V97, /api/v1/admin/premium) ----
+
+/** Karnenin bir kalemi: tutan / karar verilebilen. */
+export interface PremiumKarneOrani {
+  tuttu: number;
+  toplam: number;
+}
+
+/** Bir dönemin karnesi (son 30 gün ya da tüm zamanlar); kalem yoksa karar verilen rehber yok. */
+export interface PremiumKarneDonemi {
+  rehber: number;
+  anaTercih?: PremiumKarneOrani;
+  alternatif?: PremiumKarneOrani;
+  uzakDur?: PremiumKarneOrani;
+  macSonucu?: PremiumKarneOrani;
+  skorTahmini?: PremiumKarneOrani;
+  degerli?: PremiumKarneOrani;
+}
+
+export interface PremiumEtkinAyar {
+  acik: boolean;
+  anahtarVar: boolean;
+  erisim: "UYE" | "ABONE";
+  menu: "HERKES" | "UYELER";
+  ligler: number[];
+  pencereSaat: number;
+  tazelemeDakika: number;
+  gunlukTavan: number;
+  model: string;
+  effort: string;
+  arama: number;
+  ekTalimat: string;
+  cihazTavani: number;
+  saatlikIstek: number;
+}
+
+export interface PremiumOzet {
+  durum: {
+    panelAcik: boolean;
+    anahtarVar: boolean;
+    gorevCalisiyor: boolean;
+    kullaniciyaAcik: boolean;
+    turSaniye: number;
+  };
+  ayarlar: PremiumEtkinAyar;
+  modeller: string[];
+  sayaclar: {
+    aktifUye: number;
+    toplamUye: number;
+    yaklasan: number;
+    hata: number;
+    gizli: number;
+    sonuclanan: number;
+    oynanmadi: number;
+    uretiliyor: number;
+    toplamRehber: number;
+    bugunUretilen: number;
+    bugunHata: number;
+    bugunMaliyet: number;
+    son30Uretilen: number;
+    son30Maliyet: number;
+    toplamUretilen: number;
+    toplamMaliyet: number;
+  };
+  gunluk: { gun: string; uretilen: number; hata: number; maliyet: number; arama: number }[];
+  karne: { son30?: PremiumKarneDonemi; tum?: PremiumKarneDonemi };
+}
+
+export interface PremiumUye {
+  userId: number;
+  kullaniciAdi: string;
+  ad: string | null;
+  eposta: string | null;
+  hesapDurumu: string;
+  bitis: string;
+  suresiz: boolean;
+  kaynak: "ELLE" | "APP_STORE" | "GOOGLE_PLAY";
+  notu?: string | null;
+  verenId?: number | null;
+  veren?: string | null;
+  verildi: string;
+  guncellendi: string;
+  aktif: boolean;
+}
+
+/** Süre tam olarak biriyle: gün sayısı, bitiş günü (YYYY-AA-GG) ya da süresiz. */
+export interface PremiumUyelikIstegi {
+  gun?: number;
+  bitis?: string;
+  suresiz?: boolean;
+  notu?: string;
+  reason: string;
+}
+
+export interface PremiumKunye {
+  mac?: string;
+  lig?: { id?: number; ad?: string; logo?: string };
+  ev?: { id?: number; ad?: string; logo?: string };
+  dep?: { id?: number; ad?: string; logo?: string };
+  hafta?: string;
+}
+
+export interface PremiumTercih {
+  kod?: string;
+  pazar?: string;
+  secim?: string;
+  risk?: string;
+  gerekce?: string;
+}
+
+export interface PremiumRehberSonucu {
+  skor?: string;
+  anaTercih?: "TUTTU" | "TUTMADI";
+  alternatif?: "TUTTU" | "TUTMADI";
+  uzakDur?: "TUTTU" | "TUTMADI";
+  macSonucu?: "TUTTU" | "TUTMADI";
+  skorTahmini?: "TUTTU" | "TUTMADI";
+}
+
+export interface PremiumRehberSatiri {
+  macId: number;
+  ligId: number;
+  baslama: string;
+  kunye: PremiumKunye | null;
+  durum: "BEKLIYOR" | "HAZIR" | "HATA";
+  hata?: string | null;
+  gizli: boolean;
+  gizlendi?: string | null;
+  uretimSayisi: number;
+  denemeSayisi: number;
+  arama?: number | null;
+  sonMaliyet?: number | null;
+  toplamMaliyet?: number | null;
+  uretildi?: string | null;
+  uretiliyor: boolean;
+  kadroAciklandi: boolean;
+  sonucDurumu?: "BITTI" | "OYNANMADI" | null;
+  sonuc?: PremiumRehberSonucu | null;
+  sonuclandi?: string | null;
+  anaTercih?: PremiumTercih | null;
+}
+
+export interface PremiumRehberSayfasi {
+  toplam: number;
+  sayfa: number;
+  boyut: number;
+  satirlar: PremiumRehberSatiri[];
+}
+
+export interface PremiumUretimKaydi {
+  zaman: string;
+  sebep: string;
+  basarili: boolean;
+  model?: string | null;
+  arama?: number | null;
+  girdiToken?: number | null;
+  ciktiToken?: number | null;
+  maliyet?: number | null;
+  sureMs?: number | null;
+  hata?: string | null;
+  isteyen?: string | null;
+}
+
+export interface PremiumRehberDetayi extends PremiumRehberSatiri {
+  metin?: string | null;
+  ozet?: {
+    ozet?: string;
+    olasiliklar?: Record<string, number>;
+    skorlar?: string[];
+    guven?: string;
+    anaTercih?: PremiumTercih;
+    alternatif?: PremiumTercih;
+    uzakDur?: PremiumTercih;
+  } | null;
+  paket?: unknown;
+  girdiToken?: number | null;
+  ciktiToken?: number | null;
+  olusturuldu?: string | null;
+  uretimler: PremiumUretimKaydi[];
+}
+
+export interface PremiumMac {
+  macId: number;
+  baslama: string;
+  durum: string;
+  ligId: number | null;
+  lig: string | null;
+  ligLogo?: string | null;
+  ulke?: string | null;
+  ev: string | null;
+  evLogo?: string | null;
+  dep: string | null;
+  depLogo?: string | null;
+  ligSecili: boolean;
+  rehber?: {
+    durum: "BEKLIYOR" | "HAZIR" | "HATA";
+    gizli: boolean;
+    sonucDurumu?: string | null;
+    uretiliyor: boolean;
+    uretildi?: string | null;
+  } | null;
+}
+
+export interface PremiumMacListesi {
+  gun: string;
+  ligler: number[];
+  maclar: PremiumMac[];
 }

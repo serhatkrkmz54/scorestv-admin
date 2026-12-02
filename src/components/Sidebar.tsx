@@ -34,13 +34,14 @@ import {
   X,
   type LucideIcon,
   UserPen,
+  Crown,
 } from "lucide-react";
 import { useMobilMenu } from "@/components/MobilMenu";
 import { apiLogout } from "@/lib/api-client";
 import { gorunenAd, type AppUser, type Role } from "@/lib/types";
 import { ROL_ADI, sayfaIzinli } from "@/lib/panel-rol";
 
-type SectionId = "genel" | "icerik" | "spor" | "uyeler" | "telepuan" | "seo" | "sistem";
+type SectionId = "genel" | "icerik" | "spor" | "uyeler" | "premium" | "telepuan" | "seo" | "sistem";
 
 /** Akordiyon açık/kapalı durumunun localStorage anahtarı.
  * v4 (28 Eylül): panel yalnız Teleskor'un; bölümler baştan kuruldu. */
@@ -51,6 +52,7 @@ const DEFAULT_OPEN: Record<SectionId, boolean> = {
   icerik: true,
   spor: true,
   uyeler: false,
+  premium: true,
   telepuan: false,
   seo: false,
   sistem: false,
@@ -105,6 +107,11 @@ const MENU: { id: SectionId; baslik: string; baglantilar: Baglanti[] }[] = [
       { href: "/teleskor/sohbet", ad: "Sohbet", ikon: ShieldAlert },
       { href: "/teleskor/akis", ad: "Akış Şikayetleri", ikon: MessagesSquare },
     ],
+  },
+  {
+    id: "premium",
+    baslik: "Premium",
+    baglantilar: [{ href: "/teleskor/premium", ad: "TELE SKOR Premium", ikon: Crown }],
   },
   {
     id: "telepuan",

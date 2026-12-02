@@ -4,6 +4,14 @@
 // gider (backend'e ASLA doğrudan değil). Çerezler otomatik iletilir.
 
 import type {
+  PremiumOzet,
+  PremiumUye,
+  PremiumUyelikIstegi,
+  PremiumRehberSayfasi,
+  PremiumRehberDetayi,
+  PremiumMacListesi,
+} from "./types";
+import type {
   OyuncuOdul,
   OyuncuOdulDurumu,
   OyuncuOdulIstegi,
@@ -950,6 +958,65 @@ export async function apiTeleskorUygulamaAyariVarsayilan(
     jsonInit("DELETE", { reason }),
   );
   return parse<UygulamaAyari>(res);
+}
+
+// ---- TELESKOR — Premium yönetimi (V97) ----
+
+export async function apiPremiumOzet(): Promise<PremiumOzet> {
+  const res = await fetch("/api/teleskor/premium/ozet", { cache: "no-store" });
+  return parse<PremiumOzet>(res);
+}
+
+export async function apiPremiumUyeler(): Promise<PremiumUye[]> {
+  const res = await fetch("/api/teleskor/premium/uyeler", { cache: "no-store" });
+  return parse<PremiumUye[]>(res);
+}
+
+export async function apiPremiumUyelikVer(userId: number, istek: PremiumUyelikIstegi): Promise<PremiumUye> {
+  const res = await fetch(`/api/teleskor/premium/uyeler/${userId}`, jsonInit("PUT", istek));
+  return parse<PremiumUye>(res);
+}
+
+export async function apiPremiumUyelikAl(userId: number, reason: string): Promise<void> {
+  const res = await fetch(`/api/teleskor/premium/uyeler/${userId}`, jsonInit("DELETE", { reason }));
+  await parse<unknown>(res);
+}
+
+export async function apiPremiumRehberler(filtre: string, sayfa: number, boyut = 50): Promise<PremiumRehberSayfasi> {
+  const q = new URLSearchParams({ filtre, sayfa: String(sayfa), boyut: String(boyut) });
+  const res = await fetch(`/api/teleskor/premium/rehberler?${q}`, { cache: "no-store" });
+  return parse<PremiumRehberSayfasi>(res);
+}
+
+export async function apiPremiumRehber(macId: number): Promise<PremiumRehberDetayi> {
+  const res = await fetch(`/api/teleskor/premium/rehberler/${macId}`, { cache: "no-store" });
+  return parse<PremiumRehberDetayi>(res);
+}
+
+export async function apiPremiumUret(macId: number, reason: string): Promise<{ kuyrukta: boolean; mac: string; mesaj: string }> {
+  const res = await fetch(`/api/teleskor/premium/rehberler/${macId}/uret`, jsonInit("POST", { reason }));
+  return parse<{ kuyrukta: boolean; mac: string; mesaj: string }>(res);
+}
+
+export async function apiPremiumGizle(macId: number, gizli: boolean, reason: string): Promise<PremiumRehberDetayi> {
+  const res = await fetch(`/api/teleskor/premium/rehberler/${macId}/gizli`, jsonInit("PUT", { gizli, reason }));
+  return parse<PremiumRehberDetayi>(res);
+}
+
+export async function apiPremiumSonuc(
+  macId: number,
+  islem: "YENIDEN" | "OYNANMADI",
+  reason: string,
+): Promise<PremiumRehberDetayi> {
+  const res = await fetch(`/api/teleskor/premium/rehberler/${macId}/sonuc`, jsonInit("POST", { islem, reason }));
+  return parse<PremiumRehberDetayi>(res);
+}
+
+export async function apiPremiumMaclar(gun: string, q?: string): Promise<PremiumMacListesi> {
+  const p = new URLSearchParams({ gun });
+  if (q && q.trim()) p.set("q", q.trim());
+  const res = await fetch(`/api/teleskor/premium/maclar?${p}`, { cache: "no-store" });
+  return parse<PremiumMacListesi>(res);
 }
 
 /** Öne çıkan lig listesi (spor başına ayrı). */

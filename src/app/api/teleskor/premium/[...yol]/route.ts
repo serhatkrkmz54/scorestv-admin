@@ -1,0 +1,82 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { checkSameOrigin } from "@/lib/origin-check";
+import { teleskorJson } from "@/lib/teleskor";
+import { teleskorAdmin, teleskorResponse } from "@/lib/teleskor-guard";
+
+/**
+ * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97).
+ *
+ * Kural api-1'de (gerekçe, süre, denetim kaydı); burası yalnız yöneticiyi
+ * doğrular ve İZİNLİ yöntem + yol çiftlerini geçirir. Listede olmayan her
+ * istek 404 — yol parçası api-1'e körlemesine eklenmez.
+ */
+const KIMLIK = String.raw`\d{1,12}`;
+const IZINLI: { yontem: string; kalip: RegExp }[] = [
+  { yontem: "GET", kalip: /^ozet$/ },
+  { yontem: "GET", kalip: /^uyeler$/ },
+  { yontem: "PUT", kalip: new RegExp(`^uyeler/${KIMLIK}$`) },
+  { yontem: "DELETE", kalip: new RegExp(`^uyeler/${KIMLIK}$`) },
+  { yontem: "GET", kalip: /^rehberler$/ },
+  { yontem: "GET", kalip: new RegExp(`^rehberler/${KIMLIK}$`) },
+  { yontem: "POST", kalip: new RegExp(`^rehberler/${KIMLIK}/uret$`) },
+  { yontem: "PUT", kalip: new RegExp(`^rehberler/${KIMLIK}/gizli$`) },
+  { yontem: "POST", kalip: new RegExp(`^rehberler/${KIMLIK}/sonuc$`) },
+  { yontem: "GET", kalip: /^maclar$/ },
+];
+
+/** Yol başına geçirilen sorgu parametreleri (başkası atılır). */
+const SORGU: Record<string, string[]> = {
+  rehberler: ["filtre", "sayfa", "boyut"],
+  maclar: ["gun", "q", "lig"],
+};
+
+type Baglam = { params: Promise<{ yol: string[] }> };
+
+async function gecir(req: NextRequest, ctx: Baglam, yontem: string) {
+  if (yontem !== "GET") {
+    const bad = checkSameOrigin(req);
+    if (bad) return bad;
+  }
+  const izin = await teleskorAdmin();
+  if ("error" in izin) return izin.error;
+
+  const { yol } = await ctx.params;
+  const yolMetni = yol.join("/");
+  if (!IZINLI.some((i) => i.yontem === yontem && i.kalip.test(yolMetni))) {
+    return NextResponse.json({ message: "Bulunamadı." }, { status: 404 });
+  }
+
+  const q = new URLSearchParams();
+  for (const anahtar of SORGU[yolMetni] ?? []) {
+    const deger = req.nextUrl.searchParams.get(anahtar);
+    if (deger) q.set(anahtar, deger.slice(0, 100));
+  }
+  const sorgu = q.toString() ? `?${q}` : "";
+
+  const init: RequestInit = { method: yontem };
+  if (yontem !== "GET") {
+    try {
+      init.body = JSON.stringify(await req.json());
+    } catch {
+      return NextResponse.json({ message: "Geçersiz istek." }, { status: 400 });
+    }
+  }
+  const r = await teleskorJson(`/api/v1/admin/premium/${yolMetni}${sorgu}`, init);
+  return teleskorResponse(r, "Premium işlemi yapılamadı.", r.status === 202 ? 202 : 200);
+}
+
+export function GET(req: NextRequest, ctx: Baglam) {
+  return gecir(req, ctx, "GET");
+}
+
+export function PUT(req: NextRequest, ctx: Baglam) {
+  return gecir(req, ctx, "PUT");
+}
+
+export function POST(req: NextRequest, ctx: Baglam) {
+  return gecir(req, ctx, "POST");
+}
+
+export function DELETE(req: NextRequest, ctx: Baglam) {
+  return gecir(req, ctx, "DELETE");
+}
