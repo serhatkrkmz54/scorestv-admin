@@ -12,8 +12,8 @@ import {
   apiPremiumGizle,
   apiPremiumSonuc,
   apiPremiumMaclar,
+  apiPremiumYorumUret,
   apiTeleskorUsers,
-  ApiError,
 } from "@/lib/api-client";
 import type {
   PremiumKarneDonemi,
@@ -26,59 +26,46 @@ import type {
   PremiumRehberSayfasi,
   PremiumTercih,
   PremiumUye,
+  PremiumYorum,
+  PremiumYorumTuru,
   TeleskorUserSummary,
 } from "@/lib/types";
 import TeleskorOnayModal from "./TeleskorOnayModal";
 import TeleskorAyarlarClient from "./TeleskorAyarlarClient";
+import OlcumSekmesi from "./premium/OlcumSekmesi";
+import SorularSekmesi from "./premium/SorularSekmesi";
+import { Kutu, MetinKutusu, dolar, hataMetni, sayi, tarih } from "./premium/ortak";
 
 /**
  * TELE SKOR PREMIUM — panelin tek sayfası (api-1 V97; Serhat: "şimdilik bir
  * hesaba vereceğiz, premium kısmını admin her şeyiyle panelden kontrol
  * edebilsin").
  *
- * Sekmeler: Özet (durum, maliyet, karne) · Üyeler (ver / süre / kaldır) ·
- * Rehberler (liste, ayrıntı, gizle, yeniden üret, sonuç) · Maç seç (herhangi
- * bir maç için elle üretim) · Ayarlar (Uygulama Ayarları'nın Premium grubu).
+ * Sekmeler: Özet (durum, maliyet, karne) · Ölçüm (V99: huni, lig başına
+ * maliyet / okunma, okunmayan rehberler) · Üyeler (ver / süre / kaldır) ·
+ * Rehberler (liste, ayrıntı, gizle, yeniden üret, sonuç, V99 devre / maç sonu
+ * yorumu) · Sorular (V99 "Bu maça sor") · Maç seç (herhangi bir maç için elle
+ * üretim) · Ayarlar (Uygulama Ayarları'nın Premium grubu).
  * Kural api-1'de; her yazma gerekçe ister ve denetime geçer.
  */
 
-type Sekme = "ozet" | "uyeler" | "rehberler" | "maclar" | "ayarlar";
+type Sekme = "ozet" | "olcum" | "uyeler" | "rehberler" | "sorular" | "maclar" | "ayarlar";
 
 const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "ozet", ad: "Özet" },
+  { kod: "olcum", ad: "Ölçüm" },
   { kod: "uyeler", ad: "Üyeler" },
   { kod: "rehberler", ad: "Rehberler" },
+  { kod: "sorular", ad: "Sorular" },
   { kod: "maclar", ad: "Maç seç / üret" },
   { kod: "ayarlar", ad: "Ayarlar" },
 ];
-
-function hataMetni(e: unknown): string {
-  return e instanceof ApiError ? e.message : "Beklenmeyen bir hata oluştu.";
-}
-
-function tarih(iso: string | null | undefined, saatli = true): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("tr-TR", {
-    timeZone: "Europe/Istanbul",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    ...(saatli ? { hour: "2-digit", minute: "2-digit" } : {}),
-  });
-}
 
 function saat(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? iso
     : d.toLocaleTimeString("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
-}
-
-function dolar(n: number | null | undefined, basamak = 2): string {
-  if (n == null) return "—";
-  return "$" + Number(n).toLocaleString("tr-TR", { minimumFractionDigits: basamak, maximumFractionDigits: basamak });
 }
 
 function oran(o?: PremiumKarneOrani): string {
@@ -129,8 +116,26 @@ function DurumRozeti({ r }: { r: Pick<PremiumRehberSatiri, "durum" | "gizli" | "
 
 // ------------------------------------------------------------------ sayfa
 
+/** Liste satırında okuma tekil sayı; ayrıntıda `{tekil, toplam}` (V99). */
+function okumaTekil(o: PremiumRehberSatiri["okuma"]): number | null {
+  if (typeof o === "number") return o;
+  if (o && typeof o === "object" && typeof o.tekil === "number") return o.tekil;
+  return null;
+}
+
 export default function TeleskorPremiumClient() {
   const [sekme, setSekme] = useState<Sekme>("ozet");
+  // Rehber ayrıntısındaki "Soruları gör": Sorular sekmesi o maçla açılır.
+  const [soruMacId, setSoruMacId] = useState<number | null>(null);
+  // Ölçüm sekmesinin okunmayan rehber listesinden açılan ayrıntı.
+  const [olcumRehber, setOlcumRehber] = useState<number | null>(null);
+
+  function sorulariGoster(macId: number) {
+    setOlcumRehber(null);
+    setSoruMacId(macId);
+    setSekme("sorular");
+  }
+
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <div className="card">
@@ -138,31 +143,50 @@ export default function TeleskorPremiumClient() {
           <div className="card-title">TELE SKOR Premium</div>
           <div className="muted" style={{ fontSize: 13 }}>
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
-            maliyet ve tutma karnesi. Her değişiklik gerekçe ister ve Denetim Kaydı&apos;na geçer. Claude
-            anahtarı ve tur aralığı panelde değil, sunucunun .env dosyasında.
+            maliyet, tutma karnesi, okunma ölçümü ve &quot;Bu maça sor&quot; soruları. Her değişiklik gerekçe
+            ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
+            dosyasında.
           </div>
         </div>
       </div>
       <div className="tabs">
         {SEKMELER.map((s) => (
-          <button key={s.kod} className={`tab ${sekme === s.kod ? "active" : ""}`} onClick={() => setSekme(s.kod)}>
+          <button
+            key={s.kod}
+            className={`tab ${sekme === s.kod ? "active" : ""}`}
+            onClick={() => {
+              if (s.kod === "sorular") setSoruMacId(null);
+              setSekme(s.kod);
+            }}
+          >
             {s.ad}
           </button>
         ))}
       </div>
       {sekme === "ozet" && <OzetSekmesi gec={setSekme} />}
+      {sekme === "olcum" && <OlcumSekmesi rehberAc={setOlcumRehber} />}
       {sekme === "uyeler" && <UyelerSekmesi />}
-      {sekme === "rehberler" && <RehberlerSekmesi />}
+      {sekme === "rehberler" && <RehberlerSekmesi onSorular={sorulariGoster} />}
+      {sekme === "sorular" && <SorularSekmesi key={soruMacId ?? "tum"} baslangicMacId={soruMacId} />}
       {sekme === "maclar" && <MaclarSekmesi />}
       {sekme === "ayarlar" && (
         <div style={{ display: "grid", gap: 12 }}>
           <div className="alert alert-info">
             Değişiklik kaydedildiği an geçerli. &quot;Kimler okuyabilir = ABONE&quot; iken yalnız Üyeler sekmesinde
             Premium verilen hesaplar okur. &quot;Menüde kime görünsün = UYELER&quot; menü satırını da yalnız onlara
-            gösterir (1.0.83 ve sonrası uygulama).
+            gösterir (1.0.83 ve sonrası uygulama). Analiz Merkezi, devre arası ve maç sonu yorumu, &quot;Bu maça
+            sor&quot; (günlük hak ve toplam tavan) ile Premium gönderi tavanları da bu grupta.
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>
+      )}
+      {sekme === "olcum" && olcumRehber != null && (
+        <RehberDetayi
+          macId={olcumRehber}
+          onKapat={() => setOlcumRehber(null)}
+          onDegisti={() => undefined}
+          onSorular={sorulariGoster}
+        />
       )}
     </div>
   );
@@ -222,6 +246,10 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
   if (!o) return <div className="card card-pad muted">Yükleniyor…</div>;
   const a = o.ayarlar;
   const s = o.sayaclar;
+  // V99 sunucusu günlük maliyeti türe göre böler; eski sunucuda alanlar yok.
+  const kirilim = o.gunluk.some(
+    (g) => g.maliyetRehber != null || g.maliyetYorum != null || g.maliyetSoru != null,
+  );
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <div className="card card-pad" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -269,6 +297,12 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         <Kutu baslik="Bugün maliyet" deger={dolar(s.bugunMaliyet, 3)} ipucu="Claude + web araması (yaklaşık)" />
         <Kutu baslik="Son 30 gün" deger={dolar(s.son30Maliyet)} ipucu={`${s.son30Uretilen} üretim`} />
         <Kutu baslik="Toplam" deger={dolar(s.toplamMaliyet)} ipucu={`${s.toplamUretilen} üretim · ${s.toplamRehber} rehber`} />
+        {s.bugunSoru != null && (
+          <Kutu baslik="Bugün soru" deger={sayi(s.bugunSoru)} ipucu={'"Bu maça sor" (Türkiye günü)'} />
+        )}
+        {s.bugunYorum != null && (
+          <Kutu baslik="Bugün yorum" deger={sayi(s.bugunYorum)} ipucu="devre arası + maç sonu" />
+        )}
       </div>
 
       <div className="card card-pad">
@@ -319,6 +353,13 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
                   <th style={{ textAlign: "right" }}>Başarısız</th>
                   <th style={{ textAlign: "right" }}>Arama</th>
                   <th style={{ textAlign: "right" }}>Maliyet</th>
+                  {kirilim && (
+                    <>
+                      <th style={{ textAlign: "right" }}>Rehber</th>
+                      <th style={{ textAlign: "right" }}>Yorum</th>
+                      <th style={{ textAlign: "right" }}>Soru</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -329,24 +370,24 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
                     <td style={{ textAlign: "right" }}>{g.hata}</td>
                     <td style={{ textAlign: "right" }}>{g.arama}</td>
                     <td style={{ textAlign: "right" }}>{dolar(g.maliyet, 3)}</td>
+                    {kirilim && (
+                      <>
+                        <td style={{ textAlign: "right" }}>{dolar(g.maliyetRehber, 3)}</td>
+                        <td style={{ textAlign: "right" }}>{dolar(g.maliyetYorum, 3)}</td>
+                        <td style={{ textAlign: "right" }}>{dolar(g.maliyetSoru, 3)}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-function Kutu({ baslik, deger, ipucu }: { baslik: string; deger: string | number; ipucu?: string }) {
-  return (
-    <div className="stat-card">
-      <div style={{ minWidth: 0 }}>
-        <div className="stat-label">{baslik}</div>
-        <div className="stat-value">{deger}</div>
-        {ipucu && <div className="stat-hint">{ipucu}</div>}
+        {kirilim && (
+          <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+            Maliyet kırılımı: rehber üretimi · devre arası ve maç sonu yorumu · &quot;Bu maça sor&quot; cevabı.
+          </div>
+        )}
       </div>
     </div>
   );
@@ -685,7 +726,7 @@ const FILTRELER: { kod: string; ad: string }[] = [
   { kod: "TUMU", ad: "Tümü" },
 ];
 
-function RehberlerSekmesi() {
+function RehberlerSekmesi({ onSorular }: { onSorular: (macId: number) => void }) {
   const [filtre, setFiltre] = useState("YAKLASAN");
   const [sayfa, setSayfa] = useState(0);
   const [veri, setVeri] = useState<PremiumRehberSayfasi | null>(null);
@@ -745,6 +786,9 @@ function RehberlerSekmesi() {
                   <th>Durum</th>
                   <th>Ana tercih</th>
                   <th>Sonuç</th>
+                  <th style={{ textAlign: "right" }} title="Rehberi açan tekil kişi">
+                    Okuyan
+                  </th>
                   <th style={{ textAlign: "right" }}>Üretim / maliyet</th>
                   <th />
                 </tr>
@@ -779,6 +823,7 @@ function RehberlerSekmesi() {
                         <span className="muted">—</span>
                       )}
                     </td>
+                    <td style={{ textAlign: "right" }}>{sayi(okumaTekil(r.okuma))}</td>
                     <td style={{ textAlign: "right" }}>
                       {r.uretimSayisi} · {dolar(r.toplamMaliyet ?? 0, 3)}
                     </td>
@@ -808,13 +853,18 @@ function RehberlerSekmesi() {
         )}
       </div>
       {acik != null && (
-        <RehberDetayi macId={acik} onKapat={() => setAcik(null)} onDegisti={() => void yukle(filtre, sayfa)} />
+        <RehberDetayi
+          macId={acik}
+          onKapat={() => setAcik(null)}
+          onDegisti={() => void yukle(filtre, sayfa)}
+          onSorular={onSorular}
+        />
       )}
     </div>
   );
 }
 
-type Islem = { tur: "URET" | "GIZLE" | "YAYINLA" | "YENIDEN" | "OYNANMADI" };
+type Islem = { tur: "URET" | "GIZLE" | "YAYINLA" | "YENIDEN" | "OYNANMADI" | PremiumYorumTuru };
 
 const ISLEM_METNI: Record<Islem["tur"], { baslik: string; uyari: string; onay: string; tehlikeli?: boolean }> = {
   URET: {
@@ -840,7 +890,38 @@ const ISLEM_METNI: Record<Islem["tur"], { baslik: string; uyari: string; onay: s
     onay: "Oynanmadı say",
     tehlikeli: true,
   },
+  DEVRE: {
+    baslik: "Devre yorumunu yeniden üret",
+    uyari:
+      "Devre arası yorumu ilk yarının verisiyle (skor, olaylar, istatistik, xG) ve maç öncesi rehberin tercihleriyle yeniden yazılır (web araması yok). Maç devre arasında ya da başlamış olmalı. Deneme deftere ve maliyete yazılır.",
+    onay: "Yeniden üret",
+  },
+  MAC_SONU: {
+    baslik: "Maç sonu yorumunu yeniden üret",
+    uyari:
+      "\"Neden tuttu / tutmadı\" yorumu maçın sonucuyla yeniden yazılır. Rehber sonuçlanmış olmalı. Deneme deftere ve maliyete yazılır.",
+    onay: "Yeniden üret",
+  },
 };
+
+/** Devre arası ya da maç sonu yorumu — metin rehberinkiyle aynı kutuda. */
+function YorumBolumu({ baslik, y, bos }: { baslik: string; y?: PremiumYorum | null; bos: string }) {
+  return (
+    <div>
+      <div style={{ fontWeight: 600, marginBottom: 6 }}>
+        {baslik}
+        {y && (
+          <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>
+            {" "}
+            · {y.skor ? `skor ${y.skor} · ` : ""}
+            {tarih(y.zaman)}
+          </span>
+        )}
+      </div>
+      {y?.metin ? <MetinKutusu metin={y.metin} enCokYukseklik={260} /> : <div className="muted">{bos}</div>}
+    </div>
+  );
+}
 
 function TercihSatiri({ ad, t, sonuc }: { ad: string; t?: PremiumTercih; sonuc?: string }) {
   if (!t || !t.secim) return null;
@@ -861,8 +942,19 @@ function TercihSatiri({ ad, t, sonuc }: { ad: string; t?: PremiumTercih; sonuc?:
   );
 }
 
-function RehberDetayi({ macId, onKapat, onDegisti }: { macId: number; onKapat: () => void; onDegisti: () => void }) {
+function RehberDetayi({
+  macId,
+  onKapat,
+  onDegisti,
+  onSorular,
+}: {
+  macId: number;
+  onKapat: () => void;
+  onDegisti: () => void;
+  onSorular?: (macId: number) => void;
+}) {
   const [d, setD] = useState<PremiumRehberDetayi | null>(null);
+  const [simdi, setSimdi] = useState(0);
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [islem, setIslem] = useState<Islem | null>(null);
@@ -872,6 +964,7 @@ function RehberDetayi({ macId, onKapat, onDegisti }: { macId: number; onKapat: (
       apiPremiumRehber(macId).then(
         (y) => {
           setD(y);
+          setSimdi(Date.now());
           setHata(null);
         },
         (e) => setHata(hataMetni(e)),
@@ -887,6 +980,18 @@ function RehberDetayi({ macId, onKapat, onDegisti }: { macId: number; onKapat: (
     if (i.tur === "URET") {
       const y = await apiPremiumUret(macId, gerekce);
       setBilgi(y.mesaj);
+    } else if (i.tur === "DEVRE" || i.tur === "MAC_SONU") {
+      const y = await apiPremiumYorumUret(macId, i.tur, gerekce);
+      const ad = i.tur === "DEVRE" ? "Devre arası yorumu" : "Maç sonu yorumu";
+      const mesaj = y?.mesaj?.trim();
+      // Sunucunun mesajı türü zaten söylüyorsa başına bir daha yazılmaz.
+      setBilgi(
+        !mesaj
+          ? `${ad} sıraya alındı; birazdan yeniden yazılır.`
+          : mesaj.toLocaleLowerCase("tr").startsWith(ad.toLocaleLowerCase("tr"))
+            ? mesaj
+            : `${ad}: ${mesaj}`,
+      );
     } else if (i.tur === "GIZLE" || i.tur === "YAYINLA") {
       setD(await apiPremiumGizle(macId, i.tur === "GIZLE", gerekce));
       setBilgi(i.tur === "GIZLE" ? "Rehber gizlendi." : "Rehber yayında.");
@@ -901,6 +1006,8 @@ function RehberDetayi({ macId, onKapat, onDegisti }: { macId: number; onKapat: (
 
   const o = d?.ozet ?? null;
   const ol = o?.olasiliklar ?? {};
+  const basladi = !!d && simdi > 0 && new Date(d.baslama).getTime() <= simdi;
+  const okuma = d?.okuma && typeof d.okuma === "object" ? d.okuma : null;
   return (
     <div className="modal-overlay" onClick={onKapat}>
       <div className="modal" style={{ maxWidth: 920 }} onClick={(e) => e.stopPropagation()}>
@@ -925,6 +1032,23 @@ function RehberDetayi({ macId, onKapat, onDegisti }: { macId: number; onKapat: (
                   {d.kunye?.lig?.ad ?? `Lig ${d.ligId}`} · {tarih(d.baslama)} · #{d.macId}
                 </span>
               </div>
+              {(okuma || d.soruSayisi != null) && (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
+                  {okuma && (
+                    <span className="badge" title="Rehberi açan tekil kişi · toplam açılış">
+                      Okuma: {sayi(okuma.tekil)} kişi · {sayi(okuma.toplam)} kez
+                    </span>
+                  )}
+                  {d.soruSayisi != null && (
+                    <span className="badge">&quot;Bu maça sor&quot;: {sayi(d.soruSayisi)} soru</span>
+                  )}
+                  {d.soruSayisi != null && d.soruSayisi > 0 && onSorular && (
+                    <button className="btn btn-ghost btn-sm" onClick={() => onSorular(d.macId)}>
+                      Soruları gör
+                    </button>
+                  )}
+                </div>
+              )}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <button
                   className="btn btn-primary btn-sm"
@@ -957,6 +1081,22 @@ function RehberDetayi({ macId, onKapat, onDegisti }: { macId: number; onKapat: (
                 >
                   Oynanmadı say
                 </button>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  disabled={!basladi}
+                  title={basladi ? undefined : "Maç başlamadan devre arası yorumu yazılamaz"}
+                  onClick={() => setIslem({ tur: "DEVRE" })}
+                >
+                  Devre yorumunu yeniden üret
+                </button>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  disabled={d.sonucDurumu !== "BITTI"}
+                  title={d.sonucDurumu === "BITTI" ? undefined : "Maç sonu yorumu yalnız sonuçlanmış rehberde"}
+                  onClick={() => setIslem({ tur: "MAC_SONU" })}
+                >
+                  Maç sonu yorumunu yeniden üret
+                </button>
               </div>
 
               {d.hata && <div className="alert alert-error">Son hata: {d.hata}</div>}
@@ -988,26 +1128,11 @@ function RehberDetayi({ macId, onKapat, onDegisti }: { macId: number; onKapat: (
 
               <div>
                 <div style={{ fontWeight: 600, marginBottom: 6 }}>Metin (kullanıcının gördüğü)</div>
-                {d.metin ? (
-                  <div
-                    style={{
-                      whiteSpace: "pre-wrap",
-                      fontSize: 13,
-                      lineHeight: 1.5,
-                      background: "var(--surface-2, #f6f7f9)",
-                      border: "1px solid var(--border)",
-                      borderRadius: 8,
-                      padding: 12,
-                      maxHeight: 360,
-                      overflowY: "auto",
-                    }}
-                  >
-                    {d.metin}
-                  </div>
-                ) : (
-                  <div className="muted">Henüz metin yok.</div>
-                )}
+                {d.metin ? <MetinKutusu metin={d.metin} /> : <div className="muted">Henüz metin yok.</div>}
               </div>
+
+              <YorumBolumu baslik="Devre arası yorumu" y={d.devreYorumu} bos="Henüz devre arası yorumu yok." />
+              <YorumBolumu baslik="Maç sonu yorumu" y={d.macSonuYorumu} bos="Henüz maç sonu yorumu yok." />
 
               <div>
                 <div style={{ fontWeight: 600, marginBottom: 6 }}>Üretim geçmişi</div>
@@ -1085,6 +1210,7 @@ function RehberDetayi({ macId, onKapat, onDegisti }: { macId: number; onKapat: (
           uyari={ISLEM_METNI[islem.tur].uyari}
           alanEtiketi="Gerekçe (zorunlu)"
           azamiUzunluk={300}
+          enAzUzunluk={islem.tur === "DEVRE" || islem.tur === "MAC_SONU" ? 3 : undefined}
           tehlikeli={ISLEM_METNI[islem.tur].tehlikeli}
           onayMetni={ISLEM_METNI[islem.tur].onay}
           onKapat={() => setIslem(null)}

@@ -31,6 +31,7 @@ export default function TeleskorOnayModal({
   secim,
   baslangicDegeri = "",
   azamiUzunluk = 300,
+  enAzUzunluk = 1,
   onKapat,
   onOnayla,
 }: {
@@ -62,6 +63,12 @@ export default function TeleskorOnayModal({
   baslangicDegeri?: string;
   /** Alanın en çok karakteri — sunucunun sınırına göre çağıran verir. */
   azamiUzunluk?: number;
+  /**
+   * Zorunlu alanın en az karakteri (boşluklar sayılmaz). Sunucu gerekçeyi
+   * en az 3 karakter istiyorsa çağıran 3 verir: düğme o zamana dek kapalı
+   * kalır, kısa gerekçe sunucuya gidip 400 ile geri dönmez.
+   */
+  enAzUzunluk?: number;
   onKapat: () => void;
   onOnayla: (deger: string, secim: string) => Promise<void>;
 }) {
@@ -70,7 +77,8 @@ export default function TeleskorOnayModal({
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
 
-  const gecerli = !zorunlu || deger.trim().length > 0;
+  const enAz = Math.max(1, enAzUzunluk);
+  const gecerli = !zorunlu || deger.trim().length >= enAz;
 
   async function gonder() {
     if (!gecerli) return;
@@ -140,6 +148,11 @@ export default function TeleskorOnayModal({
               }}
               placeholder={alanIpucu}
             />
+            {zorunlu && enAz > 1 && !gecerli && (
+              <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>
+                En az {enAz} karakter.
+              </div>
+            )}
           </div>
 
           <div className="form-actions">

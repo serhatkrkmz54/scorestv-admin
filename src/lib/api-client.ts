@@ -10,6 +10,9 @@ import type {
   PremiumRehberSayfasi,
   PremiumRehberDetayi,
   PremiumMacListesi,
+  PremiumOlcum,
+  PremiumSoruSayfasi,
+  PremiumYorumTuru,
 } from "./types";
 import type {
   OyuncuOdul,
@@ -1017,6 +1020,36 @@ export async function apiPremiumMaclar(gun: string, q?: string): Promise<Premium
   if (q && q.trim()) p.set("q", q.trim());
   const res = await fetch(`/api/teleskor/premium/maclar?${p}`, { cache: "no-store" });
   return parse<PremiumMacListesi>(res);
+}
+
+/** V99: Premium ölçümü (huni, lig başına maliyet / okunma, okunmayan rehberler); `gun` 1-180. */
+export async function apiPremiumOlcum(gun: number): Promise<PremiumOlcum> {
+  const res = await fetch(`/api/teleskor/premium/olcum?gun=${gun}`, { cache: "no-store" });
+  return parse<PremiumOlcum>(res);
+}
+
+/** V99: "Bu maça sor" soruları, en yeni önce; `macId` verilirse yalnız o maç. */
+export async function apiPremiumSorular(sayfa: number, boyut = 50, macId?: number | null): Promise<PremiumSoruSayfasi> {
+  const p = new URLSearchParams({ sayfa: String(sayfa), boyut: String(boyut) });
+  if (macId != null) p.set("macId", String(macId));
+  const res = await fetch(`/api/teleskor/premium/sorular?${p}`, { cache: "no-store" });
+  return parse<PremiumSoruSayfasi>(res);
+}
+
+/** V99: soruyu cevabıyla siler (204; denetime geçer). */
+export async function apiPremiumSoruSil(id: number, reason: string): Promise<void> {
+  const res = await fetch(`/api/teleskor/premium/sorular/${id}`, jsonInit("DELETE", { reason }));
+  await parse<unknown>(res);
+}
+
+/** V99: devre arası ya da maç sonu yorumunu elle yeniden üretir (202, kuyrukta). */
+export async function apiPremiumYorumUret(
+  macId: number,
+  tur: PremiumYorumTuru,
+  reason: string,
+): Promise<{ mesaj?: string; mac?: string } | null> {
+  const res = await fetch(`/api/teleskor/premium/rehberler/${macId}/yorum`, jsonInit("POST", { tur, reason }));
+  return parse<{ mesaj?: string; mac?: string } | null>(res);
 }
 
 /** Öne çıkan lig listesi (spor başına ayrı). */

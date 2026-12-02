@@ -4319,3 +4319,115 @@ td .switch {
 .kitle-tablo .grup-bas {
   border-left: 1px solid var(--border);
 }
+
+/* ---------- TELE SKOR Premium ölçümü (V99) ----------
+   Huni: ad · çubuk · sayı · önceki adımdan yüzde; telefonda alt alta.
+   Grafik: SVG yalnız çizgiyi çizer (preserveAspectRatio="none", çizgi
+   kalınlığı sabit), eksen yazıları HTML — dar ekranda yazı küçülmesin. */
+.premium-huni {
+  display: grid;
+  gap: 12px;
+}
+.premium-huni-satir {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) 170px 150px;
+  gap: 12px;
+  align-items: center;
+}
+.premium-huni-cubuk {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.premium-huni-cubuk > div {
+  height: 100%;
+  border-radius: 7px;
+  background: var(--brand);
+}
+.premium-huni-sayi,
+.premium-huni-oran {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) {
+  .premium-huni-satir {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 6px;
+  }
+  .premium-huni-cubuk {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .premium-huni-sayi {
+    grid-row: 3;
+  }
+  .premium-huni-oran {
+    grid-row: 3;
+    text-align: right;
+  }
+}
+
+.premium-grafik {
+  position: relative;
+  padding-left: 40px;
+}
+.premium-grafik-svg {
+  display: block;
+  width: 100%;
+  height: 180px;
+  overflow: visible;
+}
+.premium-grafik-eksen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 34px;
+}
+.premium-grafik-eksen > span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.premium-grafik-gunler {
+  display: flex;
+  justify-content: space-between;
+  padding-left: 40px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Bu maça sor" soru listesi. */
+.premium-soru {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.premium-soru:first-child {
+  padding-top: 0;
+}
+.premium-soru:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.premium-soru-ust {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 12.5px;
+}
+.premium-soru-metin {
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

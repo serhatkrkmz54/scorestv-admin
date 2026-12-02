@@ -2249,8 +2249,22 @@ export interface PremiumOzet {
     son30Maliyet: number;
     toplamUretilen: number;
     toplamMaliyet: number;
+    /** V99: bugün sorulan "Bu maça sor" sorusu (eski sunucuda yok). */
+    bugunSoru?: number;
+    /** V99: bugün üretilen devre arası + maç sonu yorumu (eski sunucuda yok). */
+    bugunYorum?: number;
   };
-  gunluk: { gun: string; uretilen: number; hata: number; maliyet: number; arama: number }[];
+  gunluk: {
+    gun: string;
+    uretilen: number;
+    hata: number;
+    maliyet: number;
+    arama: number;
+    /** V99: günün maliyetinin türe göre kırılımı (eski sunucuda yok). */
+    maliyetRehber?: number;
+    maliyetYorum?: number;
+    maliyetSoru?: number;
+  }[];
   karne: { son30?: PremiumKarneDonemi; tum?: PremiumKarneDonemi };
 }
 
@@ -2326,6 +2340,21 @@ export interface PremiumRehberSatiri {
   sonuc?: PremiumRehberSonucu | null;
   sonuclandi?: string | null;
   anaTercih?: PremiumTercih | null;
+  /** V99: listede rehberi okuyan TEKİL kişi; ayrıntıda `{tekil, toplam}`. */
+  okuma?: number | PremiumOkuma | null;
+}
+
+/** V99: rehberin okunması — tekil kişi ve toplam açılış. */
+export interface PremiumOkuma {
+  tekil: number;
+  toplam: number;
+}
+
+/** V99: devre arası ya da maç sonu yorumu (metin rehberle aynı biçimde). */
+export interface PremiumYorum {
+  metin: string;
+  skor?: string | null;
+  zaman?: string | null;
 }
 
 export interface PremiumRehberSayfasi {
@@ -2365,6 +2394,91 @@ export interface PremiumRehberDetayi extends PremiumRehberSatiri {
   ciktiToken?: number | null;
   olusturuldu?: string | null;
   uretimler: PremiumUretimKaydi[];
+  /** V99 — yalnız varsa. */
+  devreYorumu?: PremiumYorum | null;
+  macSonuYorumu?: PremiumYorum | null;
+  okuma?: PremiumOkuma | null;
+  soruSayisi?: number | null;
+}
+
+/** V99: elle yeniden üretilen yorumun türü. */
+export type PremiumYorumTuru = "DEVRE" | "MAC_SONU";
+
+// ---- TELE SKOR Premium ölçümü (V99, GET /api/v1/admin/premium/olcum) ----
+
+export interface PremiumSayac {
+  tekil: number;
+  toplam: number;
+}
+
+/** Huninin bir adımı; sıra sunucununki (sunucunun kendi saydığı olaylar da içinde). */
+export interface PremiumHuniAdimi extends PremiumSayac {
+  olay: string;
+  ad: string;
+}
+
+export interface PremiumOlcumLig {
+  ligId: number;
+  lig: string | null;
+  rehber: number;
+  okunanRehber: number;
+  tekilOkuyucu: number;
+  okuma: number;
+  maliyet: number;
+  /** Okuma yoksa sunucu null ya da hiç göndermeyebilir. */
+  okumaBasinaMaliyet?: number | null;
+}
+
+export interface PremiumOkunmayanRehber {
+  macId: number;
+  mac: string | null;
+  lig: string | null;
+  baslama: string;
+  maliyet: number;
+}
+
+export interface PremiumYorumOlcumu {
+  adet: number;
+  maliyet: number;
+  /** Yalnız soru satırında. */
+  hata?: number;
+  tekilSoran?: number;
+}
+
+export interface PremiumOlcum {
+  donem: { bas: string; son: string; gun: number };
+  huni: PremiumHuniAdimi[];
+  gunluk: { gun: string; olaylar: Record<string, PremiumSayac> }[];
+  uyelik: { aktif: number; baslayan: number; biten: number };
+  ligler: PremiumOlcumLig[];
+  okunmayanlar: PremiumOkunmayanRehber[];
+  yorumlar: {
+    devre?: PremiumYorumOlcumu;
+    macSonu?: PremiumYorumOlcumu;
+    soru?: PremiumYorumOlcumu;
+  };
+}
+
+// ---- "Bu maça sor" soruları (V99, GET/DELETE /api/v1/admin/premium/sorular) ----
+
+export interface PremiumSoru {
+  id: number;
+  macId: number;
+  mac: string | null;
+  userId: number;
+  kullaniciAdi: string | null;
+  soru: string;
+  cevap?: string | null;
+  durum: "BEKLIYOR" | "CEVAPLANDI" | "HATA" | string;
+  hata?: string | null;
+  maliyet?: number | null;
+  zaman: string;
+  cevaplandi?: string | null;
+}
+
+export interface PremiumSoruSayfasi {
+  toplam: number;
+  satirlar: PremiumSoru[];
 }
 
 export interface PremiumMac {
