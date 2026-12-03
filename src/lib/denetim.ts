@@ -126,6 +126,7 @@ export const OLAY_TR: Record<string, string> = {
   PREMIUM_UYELIK_ALINDI: "Premium üyelik kaldırıldı",
   PREMIUM_REHBER_YONETILDI: "Premium rehberine yönetici işlemi",
   PREMIUM_SORU_SILINDI: "Premium sorusu silindi",
+  PREMIUM_DOSYA_YONETILDI: "Premium takım dosyasına yönetici işlemi",
 
   // Bakım
   AUDIT_LOG_PRUNED: "Eski kayıtlar silindi",
@@ -191,6 +192,7 @@ export const YONETICI_OLAYLARI = [
   "PREMIUM_UYELIK_ALINDI",
   "PREMIUM_REHBER_YONETILDI",
   "PREMIUM_SORU_SILINDI",
+  "PREMIUM_DOSYA_YONETILDI",
   "BILDIRIM_UZLASTIRILDI",
   "SAYAC_SIFIRLANDI",
   "AUDIT_LOG_VIEWED",
@@ -230,6 +232,8 @@ export const KONU_TR: Record<string, string> = {
   user: "Hesap",
   not: "İç not",
   "premium-rehber": "Premium rehberi (maç)",
+  "premium-dosya": "Premium takım dosyası",
+  takim: "Takım",
 };
 
 /** Öneksiz konular (tek kelime) — panelin hangi masasında yapıldı. */

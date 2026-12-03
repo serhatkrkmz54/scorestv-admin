@@ -13,6 +13,9 @@ import type {
   PremiumOlcum,
   PremiumSoruSayfasi,
   PremiumYorumTuru,
+  PremiumDosyaListesi,
+  PremiumDosyaDetayi,
+  PremiumDosyaUretYaniti,
 } from "./types";
 import type {
   OyuncuOdul,
@@ -1050,6 +1053,42 @@ export async function apiPremiumYorumUret(
 ): Promise<{ mesaj?: string; mac?: string } | null> {
   const res = await fetch(`/api/teleskor/premium/rehberler/${macId}/yorum`, jsonInit("POST", { tur, reason }));
   return parse<{ mesaj?: string; mac?: string } | null>(res);
+}
+
+// ---- TELESKOR — Premium takım dosyaları (V100) ----
+
+/** Takım dosyaları (en yeni önce) + bugünün sayaçları + etkin dosya ayarları. */
+export async function apiPremiumDosyalar(p: {
+  gun?: string;
+  q?: string;
+  durum?: string;
+  limit?: number;
+}): Promise<PremiumDosyaListesi> {
+  const res = await fetch(`/api/teleskor/premium/dosyalar${sorguDizesi(p)}`, { cache: "no-store" });
+  return parse<PremiumDosyaListesi>(res);
+}
+
+/** Bir dosyanın tamamı: bulgular (kaynaklarıyla), kodla atılanlar, takımın defteri. */
+export async function apiPremiumDosya(id: number): Promise<PremiumDosyaDetayi> {
+  const res = await fetch(`/api/teleskor/premium/dosyalar/${id}`, { cache: "no-store" });
+  return parse<PremiumDosyaDetayi>(res);
+}
+
+/** Takımın dosyasını elle hazırlatır (202, kuyrukta; 404 takım yok, 409 görev çalışmıyor). */
+export async function apiPremiumDosyaUret(takimId: number, reason: string): Promise<PremiumDosyaUretYaniti> {
+  const res = await fetch("/api/teleskor/premium/dosyalar/uret", jsonInit("POST", { takimId, reason }));
+  return parse<PremiumDosyaUretYaniti>(res);
+}
+
+/** Bulguyu gizler / yeniden açar; yanıt dosyanın güncel hâli (defter yok). */
+export async function apiPremiumDosyaBulguGizle(
+  id: number,
+  no: number,
+  gizli: boolean,
+  reason: string,
+): Promise<PremiumDosyaDetayi> {
+  const res = await fetch(`/api/teleskor/premium/dosyalar/${id}/bulgular/${no}/gizli`, jsonInit("PUT", { gizli, reason }));
+  return parse<PremiumDosyaDetayi>(res);
 }
 
 /** Öne çıkan lig listesi (spor başına ayrı). */

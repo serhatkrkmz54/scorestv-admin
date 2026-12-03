@@ -2253,6 +2253,8 @@ export interface PremiumOzet {
     bugunSoru?: number;
     /** V99: bugün üretilen devre arası + maç sonu yorumu (eski sunucuda yok). */
     bugunYorum?: number;
+    /** V100: bugün hazırlanan takım dosyası (eski sunucuda yok). */
+    bugunDosya?: number;
   };
   gunluk: {
     gun: string;
@@ -2264,6 +2266,8 @@ export interface PremiumOzet {
     maliyetRehber?: number;
     maliyetYorum?: number;
     maliyetSoru?: number;
+    /** V100: takım dosyalarının maliyeti (eski sunucuda yok). */
+    maliyetDosya?: number;
   }[];
   karne: { son30?: PremiumKarneDonemi; tum?: PremiumKarneDonemi };
 }
@@ -2456,6 +2460,8 @@ export interface PremiumOlcum {
     devre?: PremiumYorumOlcumu;
     macSonu?: PremiumYorumOlcumu;
     soru?: PremiumYorumOlcumu;
+    /** V100: takım dosyaları (eski sunucuda yok). */
+    dosya?: PremiumYorumOlcumu;
   };
 }
 
@@ -2490,8 +2496,12 @@ export interface PremiumMac {
   ligLogo?: string | null;
   ulke?: string | null;
   ev: string | null;
+  /** V100: ev sahibinin motor kimliği (takım dosyası düğmesi; eski sunucuda yok). */
+  evId?: number | null;
   evLogo?: string | null;
   dep: string | null;
+  /** V100: deplasmanın motor kimliği (eski sunucuda yok). */
+  depId?: number | null;
   depLogo?: string | null;
   ligSecili: boolean;
   rehber?: {
@@ -2507,4 +2517,112 @@ export interface PremiumMacListesi {
   gun: string;
   ligler: number[];
   maclar: PremiumMac[];
+}
+
+// ---- TELE SKOR Premium takım dosyaları (V100, /api/v1/admin/premium/dosyalar) ----
+
+export type PremiumDosyaDurumu = "URETILIYOR" | "HAZIR" | "HATA";
+
+/** Dosya ayarlarının etkin değerleri (panel ayarı, yoksa .env varsayılanı). */
+export interface PremiumDosyaAyarlari {
+  acik: boolean;
+  model: string;
+  arama: number;
+  okuma: number;
+  gunlukTavan: number;
+  tazelikSaat: number;
+  beklemeDk: number;
+  uygulamada: boolean;
+}
+
+export interface PremiumDosyaSatiri {
+  id: number;
+  takimId: number;
+  takimAdi: string | null;
+  /** Türkiye günü, YYYY-AA-GG. */
+  gun: string;
+  durum: PremiumDosyaDurumu | string;
+  ozet?: string | null;
+  deneme: number;
+  hata?: string | null;
+  uretildi?: string | null;
+  guncellendi?: string | null;
+  model?: string | null;
+  maliyet?: number | null;
+  /** Aracın aramada / okumada gördüğü adres sayısı; yoksa kaynaklar denetlenemedi. */
+  gorulenAdres?: number | null;
+  bulguSayisi: number;
+  gizliSayisi: number;
+  soylentiSayisi: number;
+  elenenSayisi: number;
+}
+
+export interface PremiumDosyaListesi {
+  /** Dosya görevi çalışıyor mu (Claude anahtarı tanımlı). */
+  calisiyor: boolean;
+  ayarlar: PremiumDosyaAyarlari;
+  bugun: { uretilen: number; hata: number; maliyet: number };
+  satirlar: PremiumDosyaSatiri[];
+}
+
+export interface PremiumDosyaKaynagi {
+  ad?: string | null;
+  adres?: string | null;
+  tarih?: string | null;
+}
+
+export type PremiumDosyaGuven = "YUKSEK" | "ORTA" | "DUSUK";
+export type PremiumDosyaEtki = "OLUMLU" | "OLUMSUZ" | "BELIRSIZ";
+
+export interface PremiumDosyaBulgusu {
+  /** Dosya içindeki sıra; gizleme bu numarayla. */
+  no: number;
+  kategori?: string | null;
+  baslik: string;
+  ayrinti?: string | null;
+  oyuncular?: string[] | null;
+  tarih?: string | null;
+  guven?: PremiumDosyaGuven | string | null;
+  soylenti?: boolean | null;
+  kriz?: boolean | null;
+  etki?: PremiumDosyaEtki | string | null;
+  /** 1 küçük · 2 orta · 3 büyük. */
+  buyukluk?: number | null;
+  kaynaklar?: PremiumDosyaKaynagi[] | null;
+  gizli?: boolean | null;
+}
+
+/** Kodla atılan bulgu ve sebebi (kaynak görülmedi, eski haber, özel hayat…). */
+export interface PremiumDosyaElenen {
+  baslik?: string | null;
+  sebep?: string | null;
+}
+
+export interface PremiumDosyaDetayi {
+  id: number;
+  takimId: number;
+  takimAdi: string | null;
+  gun: string;
+  durum: PremiumDosyaDurumu | string;
+  ozet?: string | null;
+  bulgular: PremiumDosyaBulgusu[];
+  elenen: PremiumDosyaElenen[];
+  gorulenAdres?: number | null;
+  /** false: araç adres döndürmedi, kaynaklar denetlenemedi (bulgular düşük güvenli). */
+  kaynakDogrulandi: boolean;
+  deneme: number;
+  hata?: string | null;
+  uretildi?: string | null;
+  guncellendi?: string | null;
+  model?: string | null;
+  maliyet?: number | null;
+  /** Takımın dosya defteri; yalnız tek dosya okumasında (gizleme yanıtında yok). */
+  uretimler?: PremiumUretimKaydi[];
+}
+
+/** POST /dosyalar/uret yanıtı (202). */
+export interface PremiumDosyaUretYaniti {
+  takimId: number;
+  takim: string;
+  kuyrukta: boolean;
 }

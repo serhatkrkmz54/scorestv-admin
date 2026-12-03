@@ -34,7 +34,8 @@ import TeleskorOnayModal from "./TeleskorOnayModal";
 import TeleskorAyarlarClient from "./TeleskorAyarlarClient";
 import OlcumSekmesi from "./premium/OlcumSekmesi";
 import SorularSekmesi from "./premium/SorularSekmesi";
-import { Kutu, MetinKutusu, dolar, hataMetni, sayi, tarih } from "./premium/ortak";
+import DosyalarSekmesi, { DosyaHazirlatModal, hazirlatMesaji } from "./premium/DosyalarSekmesi";
+import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./premium/ortak";
 
 /**
  * TELE SKOR PREMIUM — panelin tek sayfası (api-1 V97; Serhat: "şimdilik bir
@@ -44,18 +45,21 @@ import { Kutu, MetinKutusu, dolar, hataMetni, sayi, tarih } from "./premium/orta
  * Sekmeler: Özet (durum, maliyet, karne) · Ölçüm (V99: huni, lig başına
  * maliyet / okunma, okunmayan rehberler) · Üyeler (ver / süre / kaldır) ·
  * Rehberler (liste, ayrıntı, gizle, yeniden üret, sonuç, V99 devre / maç sonu
- * yorumu) · Sorular (V99 "Bu maça sor") · Maç seç (herhangi bir maç için elle
- * üretim) · Ayarlar (Uygulama Ayarları'nın Premium grubu).
+ * yorumu) · Takım dosyaları (V100 istihbarat: bulgular, kaynaklar, kodla
+ * atılanlar, bulgu gizleme, elle hazırlatma) · Sorular (V99 "Bu maça sor") ·
+ * Maç seç (herhangi bir maç için elle üretim; V100 iki takımın dosyası) ·
+ * Ayarlar (Uygulama Ayarları'nın Premium grubu).
  * Kural api-1'de; her yazma gerekçe ister ve denetime geçer.
  */
 
-type Sekme = "ozet" | "olcum" | "uyeler" | "rehberler" | "sorular" | "maclar" | "ayarlar";
+type Sekme = "ozet" | "olcum" | "uyeler" | "rehberler" | "dosyalar" | "sorular" | "maclar" | "ayarlar";
 
 const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "ozet", ad: "Özet" },
   { kod: "olcum", ad: "Ölçüm" },
   { kod: "uyeler", ad: "Üyeler" },
   { kod: "rehberler", ad: "Rehberler" },
+  { kod: "dosyalar", ad: "Takım dosyaları" },
   { kod: "sorular", ad: "Sorular" },
   { kod: "maclar", ad: "Maç seç / üret" },
   { kod: "ayarlar", ad: "Ayarlar" },
@@ -71,11 +75,6 @@ function saat(iso: string): string {
 function oran(o?: PremiumKarneOrani): string {
   if (!o || o.toplam === 0) return "—";
   return `%${Math.round((o.tuttu * 100) / o.toplam)} (${o.tuttu}/${o.toplam})`;
-}
-
-/** Türkiye'nin bugünü, YYYY-AA-GG. */
-function bugunTR(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
 }
 
 function macAdi(k: PremiumRehberSatiri["kunye"]): string {
@@ -143,7 +142,7 @@ export default function TeleskorPremiumClient() {
           <div className="card-title">TELE SKOR Premium</div>
           <div className="muted" style={{ fontSize: 13 }}>
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
-            maliyet, tutma karnesi, okunma ölçümü ve &quot;Bu maça sor&quot; soruları. Her değişiklik gerekçe
+            takım dosyaları, maliyet, tutma karnesi, okunma ölçümü ve &quot;Bu maça sor&quot; soruları. Her değişiklik gerekçe
             ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
             dosyasında.
           </div>
@@ -167,6 +166,7 @@ export default function TeleskorPremiumClient() {
       {sekme === "olcum" && <OlcumSekmesi rehberAc={setOlcumRehber} />}
       {sekme === "uyeler" && <UyelerSekmesi />}
       {sekme === "rehberler" && <RehberlerSekmesi onSorular={sorulariGoster} />}
+      {sekme === "dosyalar" && <DosyalarSekmesi ayarlaraGec={() => setSekme("ayarlar")} />}
       {sekme === "sorular" && <SorularSekmesi key={soruMacId ?? "tum"} baslangicMacId={soruMacId} />}
       {sekme === "maclar" && <MaclarSekmesi />}
       {sekme === "ayarlar" && (
@@ -175,7 +175,8 @@ export default function TeleskorPremiumClient() {
             Değişiklik kaydedildiği an geçerli. &quot;Kimler okuyabilir = ABONE&quot; iken yalnız Üyeler sekmesinde
             Premium verilen hesaplar okur. &quot;Menüde kime görünsün = UYELER&quot; menü satırını da yalnız onlara
             gösterir (1.0.83 ve sonrası uygulama). Analiz Merkezi, devre arası ve maç sonu yorumu, &quot;Bu maça
-            sor&quot; (günlük hak ve toplam tavan) ile Premium gönderi tavanları da bu grupta.
+            sor&quot; (günlük hak ve toplam tavan), Premium gönderi tavanları ve takım dosyası (istihbarat) ayarları da
+            bu grupta.
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>
@@ -250,6 +251,10 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
   const kirilim = o.gunluk.some(
     (g) => g.maliyetRehber != null || g.maliyetYorum != null || g.maliyetSoru != null,
   );
+  // V100: takım dosyası maliyeti (eski sunucuda alan yok, sütun çizilmez).
+  const dosyaKirilimi = o.gunluk.some((g) => g.maliyetDosya != null);
+  // Dokuz kutu dört sütunda tek kutuluk sıra bırakır; üçerli dizilir.
+  const kutuSayisi = 6 + [s.bugunSoru, s.bugunYorum, s.bugunDosya].filter((x) => x != null).length;
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <div className="card card-pad" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -290,7 +295,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         </div>
       )}
 
-      <div className="stat-grid">
+      <div className={`stat-grid${kutuSayisi === 9 ? " uc-sutun" : ""}`}>
         <Kutu baslik="Aktif üye" deger={s.aktifUye} ipucu={`toplam kayıt ${s.toplamUye}`} />
         <Kutu baslik="Yaklaşan rehber" deger={s.yaklasan} ipucu={`${s.gizli} gizli · ${s.hata} hata`} />
         <Kutu baslik="Bugün üretilen" deger={`${s.bugunUretilen} / ${a.gunlukTavan}`} ipucu={`${s.bugunHata} başarısız deneme`} />
@@ -302,6 +307,9 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         )}
         {s.bugunYorum != null && (
           <Kutu baslik="Bugün yorum" deger={sayi(s.bugunYorum)} ipucu="devre arası + maç sonu" />
+        )}
+        {s.bugunDosya != null && (
+          <Kutu baslik="Bugün takım dosyası" deger={sayi(s.bugunDosya)} ipucu="istihbarat (Türkiye günü)" />
         )}
       </div>
 
@@ -360,6 +368,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
                       <th style={{ textAlign: "right" }}>Soru</th>
                     </>
                   )}
+                  {dosyaKirilimi && <th style={{ textAlign: "right" }}>Dosya</th>}
                 </tr>
               </thead>
               <tbody>
@@ -377,6 +386,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
                         <td style={{ textAlign: "right" }}>{dolar(g.maliyetSoru, 3)}</td>
                       </>
                     )}
+                    {dosyaKirilimi && <td style={{ textAlign: "right" }}>{dolar(g.maliyetDosya, 3)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -385,7 +395,8 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         )}
         {kirilim && (
           <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-            Maliyet kırılımı: rehber üretimi · devre arası ve maç sonu yorumu · &quot;Bu maça sor&quot; cevabı.
+            Maliyet kırılımı: rehber üretimi · devre arası ve maç sonu yorumu · &quot;Bu maça sor&quot; cevabı
+            {dosyaKirilimi ? " · takım dosyası (istihbarat)" : ""}.
           </div>
         )}
       </div>
@@ -1229,6 +1240,31 @@ function RehberHucresi({ m }: { m: PremiumMac }) {
   return <DurumRozeti r={{ durum: r.durum, gizli: r.gizli, uretiliyor: r.uretiliyor, sonucDurumu: r.sonucDurumu as PremiumRehberSatiri["sonucDurumu"] }} />;
 }
 
+/**
+ * V100: maç satırında iki takımın dosyası (motor kimliği gelmeyen tarafta
+ * düğme yok — eski api-1 kimlik göndermiyor).
+ */
+function TakimDosyasiDugmeleri({ m, onSec }: { m: PremiumMac; onSec: (takimId: number, ad: string) => void }) {
+  const taraflar: { id: number; ad: string }[] = [];
+  if (m.evId != null && m.evId > 0) taraflar.push({ id: m.evId, ad: m.ev ?? `Takım #${m.evId}` });
+  if (m.depId != null && m.depId > 0) taraflar.push({ id: m.depId, ad: m.dep ?? `Takım #${m.depId}` });
+  if (taraflar.length === 0) return <span className="muted">—</span>;
+  return (
+    <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+      {taraflar.map((t) => (
+        <button
+          key={t.id}
+          className="btn btn-ghost btn-sm"
+          title={`${t.ad} için takım dosyası hazırlat`}
+          onClick={() => onSec(t.id, t.ad)}
+        >
+          {t.ad} dosyası
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function MaclarSekmesi() {
   const [gun, setGun] = useState(() => bugunTR());
   const [ara, setAra] = useState("");
@@ -1237,6 +1273,7 @@ function MaclarSekmesi() {
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [uret, setUret] = useState<PremiumMac | null>(null);
+  const [dosya, setDosya] = useState<{ takimId: number; ad: string } | null>(null);
 
   const yukle = useCallback(
     (g: string, q: string) =>
@@ -1287,7 +1324,8 @@ function MaclarSekmesi() {
       </div>
       <div className="alert alert-info">
         Herhangi bir futbol maçı için rehber üretebilirsin (otomatik ligler dışındakiler de). Yalnız başlamasına en az 5
-        dk olan maç; üretim 30-90 sn sürer ve günlük tavana sayılır ama takılmaz.
+        dk olan maç; üretim 30-90 sn sürer ve günlük tavana sayılır ama takılmaz. &quot;Takım dosyası&quot; sütunu iki
+        takımın istihbarat dosyasını elle hazırlatır (1-3 dk; rehber üretilirken taze dosya varsa kullanılır).
       </div>
       {bilgi && <div className="alert alert-success">{bilgi}</div>}
       {hata && <div className="alert alert-error">{hata}</div>}
@@ -1305,6 +1343,7 @@ function MaclarSekmesi() {
                   <th>Lig</th>
                   <th>Maç</th>
                   <th>Rehber</th>
+                  <th>Takım dosyası</th>
                   <th />
                 </tr>
               </thead>
@@ -1326,6 +1365,15 @@ function MaclarSekmesi() {
                       </td>
                       <td>
                         <RehberHucresi m={m} />
+                      </td>
+                      <td>
+                        <TakimDosyasiDugmeleri
+                          m={m}
+                          onSec={(takimId, ad) => {
+                            setBilgi(null);
+                            setDosya({ takimId, ad });
+                          }}
+                        />
                       </td>
                       <td style={{ textAlign: "right" }}>
                         <button
@@ -1355,6 +1403,17 @@ function MaclarSekmesi() {
           onayMetni="Üret"
           onKapat={() => setUret(null)}
           onOnayla={(g) => uretBasla(uret, g)}
+        />
+      )}
+      {dosya && (
+        <DosyaHazirlatModal
+          takimId={dosya.takimId}
+          takimAdi={dosya.ad}
+          onKapat={() => setDosya(null)}
+          onTamam={(y) => {
+            setDosya(null);
+            setBilgi(hazirlatMesaji(y));
+          }}
         />
       )}
     </div>

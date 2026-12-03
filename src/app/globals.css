@@ -575,6 +575,41 @@ a {
   }
 }
 
+/* Üçerli dizilim (Premium özetinde dokuz kutu: tek kutuluk sıra kalmasın). */
+.stat-grid.uc-sutun {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1080px) {
+  .stat-grid.uc-sutun {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .stat-grid.uc-sutun {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Beş kutulu sıra (Premium ölçümünde takım dosyası kutusu gelince). */
+.stat-grid.bes-sutun {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 1280px) {
+  .stat-grid.bes-sutun {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1080px) {
+  .stat-grid.bes-sutun {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .stat-grid.bes-sutun {
+    grid-template-columns: 1fr;
+  }
+}
+
 .stat-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -4430,4 +4465,61 @@ td .switch {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Takım dosyasının bulguları (V100): rozetler · başlık · ayrıntı · etki ·
+   kaynak bağlantıları. Gizlenen bulgu soluk; kaynak adresi dar ekranda kırılır. */
+.premium-bulgu {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  min-width: 0;
+}
+.premium-bulgu:last-child {
+  margin-bottom: 0;
+}
+.premium-bulgu.gizli {
+  background: var(--surface-2);
+  border-style: dashed;
+}
+.premium-bulgu.gizli .premium-bulgu-baslik,
+.premium-bulgu.gizli .premium-soru-metin {
+  opacity: 0.6;
+}
+.premium-kategori {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.premium-bulgu-ust {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 12.5px;
+}
+.premium-bulgu-baslik {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.premium-bulgu-kaynak {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.premium-bulgu-kaynak ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
+.premium-bulgu-kaynak a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

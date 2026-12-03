@@ -4,7 +4,7 @@ import { teleskorJson } from "@/lib/teleskor";
 import { teleskorAdmin, teleskorResponse } from "@/lib/teleskor-guard";
 
 /**
- * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99).
+ * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99, V100).
  *
  * Kural api-1'de (gerekçe, süre, denetim kaydı); burası yalnız yöneticiyi
  * doğrular ve İZİNLİ yöntem + yol çiftlerini geçirir. Listede olmayan her
@@ -27,6 +27,11 @@ const IZINLI: { yontem: string; kalip: RegExp }[] = [
   { yontem: "GET", kalip: /^sorular$/ },
   { yontem: "DELETE", kalip: new RegExp(`^sorular/${KIMLIK}$`) },
   { yontem: "POST", kalip: new RegExp(`^rehberler/${KIMLIK}/yorum$`) },
+  // V100: takım istihbarat dosyaları (liste, tek dosya, elle hazırlatma, bulgu gizleme).
+  { yontem: "GET", kalip: /^dosyalar$/ },
+  { yontem: "GET", kalip: new RegExp(`^dosyalar/${KIMLIK}$`) },
+  { yontem: "POST", kalip: /^dosyalar\/uret$/ },
+  { yontem: "PUT", kalip: new RegExp(`^dosyalar/${KIMLIK}/bulgular/\\d{1,3}/gizli$`) },
 ];
 
 /** Yol başına geçirilen sorgu parametreleri (başkası atılır). */
@@ -35,6 +40,7 @@ const SORGU: Record<string, string[]> = {
   maclar: ["gun", "q", "lig"],
   olcum: ["gun"],
   sorular: ["sayfa", "boyut", "macId"],
+  dosyalar: ["gun", "q", "durum", "limit"],
 };
 
 type Baglam = { params: Promise<{ yol: string[] }> };

@@ -15,9 +15,9 @@ export function hataMetni(e: unknown): string {
  * dağıtıldığında ucun hiç olmadığı demek ("No static resource …" yerine
  * ne olduğunu söyleyen cümle).
  */
-export function okumaHatasi(e: unknown, ozellik: string): string {
+export function okumaHatasi(e: unknown, ozellik: string, surum = "V99"): string {
   if (e instanceof ApiError && e.status === 404) {
-    return `${ozellik} için api-1'in yeni sürümü (V99) gerekiyor; sunucu bu ucu henüz tanımıyor.`;
+    return `${ozellik} için api-1'in yeni sürümü (${surum}) gerekiyor; sunucu bu ucu henüz tanımıyor.`;
   }
   return hataMetni(e);
 }
@@ -33,6 +33,11 @@ export function tarih(iso: string | null | undefined, saatli = true): string {
     year: "numeric",
     ...(saatli ? { hour: "2-digit", minute: "2-digit" } : {}),
   });
+}
+
+/** Türkiye'nin bugünü, YYYY-AA-GG. */
+export function bugunTR(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
 }
 
 /** YYYY-AA-GG gününü GG.AA.YYYY yazar (saat dilimi kaydırmadan). */

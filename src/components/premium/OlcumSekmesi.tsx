@@ -16,8 +16,8 @@ import { Kutu, dolar, gunYaz, hataMetni, ligListesi, okumaHatasi, sayi, tarih, y
  *
  * <p>Huni (uygulamanın olayları + sunucunun kendi saydıkları, sıra
  * sunucunun), olayların gün gün grafiği, üyelik sayaçları, lig başına maliyet
- * ve okunma, okunmayan rehberler, devre / maç sonu yorumu ve "Bu maça sor"
- * sayaçları.
+ * ve okunma, okunmayan rehberler, devre / maç sonu yorumu, "Bu maça sor" ve
+ * (V100) takım dosyası sayaçları.
  *
  * <p>"Otomatik üretimden çıkar": ligi `premium_rehber_ligler` ayarından
  * çıkarır — Ayarlar sekmesinin AYNI yazma yolu (`PUT /ayarlar/{anahtar}`,
@@ -121,6 +121,8 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
 
   const o = veri?.o ?? null;
   const bayat = !!veri && veri.anahtar !== anahtar;
+  // V100: takım dosyaları (eski api-1'de alan yok, kutu çizilmez).
+  const dosya = o?.yorumlar.dosya ?? null;
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -196,7 +198,7 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
             />
           </div>
 
-          <div className="stat-grid">
+          <div className={`stat-grid${dosya ? " bes-sutun" : ""}`}>
             <Kutu
               baslik="Devre arası yorumu"
               deger={sayi(o.yorumlar.devre?.adet ?? 0)}
@@ -215,13 +217,25 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                 3,
               )}`}
             />
+            {dosya && (
+              <Kutu
+                baslik="Takım dosyası"
+                deger={sayi(dosya.adet)}
+                ipucu={`${sayi(dosya.hata ?? 0)} hata · ${dolar(dosya.maliyet, 3)}${
+                  dosya.adet > 0 ? ` · dosya başına ${dolar(dosya.maliyet / dosya.adet, 3)}` : ""
+                }`}
+              />
+            )}
             <Kutu
-              baslik="Yorum + soru maliyeti"
+              baslik={dosya ? "Yorum + soru + dosya" : "Yorum + soru maliyeti"}
               deger={dolar(
-                (o.yorumlar.devre?.maliyet ?? 0) + (o.yorumlar.macSonu?.maliyet ?? 0) + (o.yorumlar.soru?.maliyet ?? 0),
+                (o.yorumlar.devre?.maliyet ?? 0) +
+                  (o.yorumlar.macSonu?.maliyet ?? 0) +
+                  (o.yorumlar.soru?.maliyet ?? 0) +
+                  (dosya?.maliyet ?? 0),
                 3,
               )}
-              ipucu={`son ${o.donem.gun} gün`}
+              ipucu={dosya ? `toplam maliyet · son ${o.donem.gun} gün` : `son ${o.donem.gun} gün`}
             />
           </div>
 
