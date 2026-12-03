@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { apiPremiumSorular, apiPremiumSoruSil } from "@/lib/api-client";
 import type { PremiumSoru, PremiumSoruSayfasi } from "@/lib/types";
 import TeleskorOnayModal from "../TeleskorOnayModal";
+import TeleskorAyarlarClient from "../TeleskorAyarlarClient";
 import { dolar, okumaHatasi, sayi, tarih } from "./ortak";
 
 /**
@@ -12,7 +13,13 @@ import { dolar, okumaHatasi, sayi, tarih } from "./ortak";
  * <p>En yeni önce, sayfa sayfa; isteğe bağlı maç süzgeci. Cevap uzunsa
  * kısaltılmış görünür, "Tamamını göster" ile açılır. "Sil" soruyu cevabıyla
  * siler (gerekçe ister, denetime `PREMIUM_SORU_SILINDI` olarak geçer).
+ *
+ * <p>Tepede soru hakkı sınırları (3 Aralık 2026, Serhat: "soru sorma hakkı
+ * sınırını da panele taşı"): aç/kapat, hesap başına günlük hak, herkes için
+ * günlük tavan — Ayarlar sekmesindeki satırların aynısı (aynı gerekçe ve
+ * denetim akışı, kaydedildiği an geçerli).
  */
+const SORU_AYARLARI = ["premium_soru_acik", "premium_soru_gunluk", "premium_soru_gunluk_tavan"];
 
 const BOYUT = 50;
 const KISA = 180;
@@ -91,6 +98,7 @@ export default function SorularSekmesi({ baslangicMacId }: { baslangicMacId?: nu
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
+      <TeleskorAyarlarClient anahtarlar={SORU_AYARLARI} baslik="Soru hakkı sınırları" />
       <div className="card card-pad" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
         <div className="field" style={{ margin: 0, minWidth: 180 }}>
           <label className="label">Maç kimliği (isteğe bağlı)</label>

@@ -28,8 +28,15 @@ function tarih(iso: string | null | undefined): string {
  *
  * <p>{@code grup} verilirse yalnız o grup çizilir (Premium sayfası kendi
  * grubunu gömüyor; aynı satırlar, aynı gerekçe ve denetim akışı).
+ * {@code anahtarlar} verilirse yalnız o ayarlar, verilen sırayla ve
+ * {@code baslik} altında (3 Aralık 2026: soru hakkı sınırları Premium →
+ * Sorular sekmesinin tepesinde de; Ayarlar sekmesindeki satırların aynısı).
  */
-export default function TeleskorAyarlarClient({ grup }: { grup?: string } = {}) {
+export default function TeleskorAyarlarClient({
+  grup,
+  anahtarlar,
+  baslik,
+}: { grup?: string; anahtarlar?: string[]; baslik?: string } = {}) {
   const [liste, setListe] = useState<UygulamaAyari[]>([]);
   const [taslak, setTaslak] = useState<Record<string, string>>({});
   const [sonGerekce, setSonGerekce] = useState("");
@@ -64,6 +71,12 @@ export default function TeleskorAyarlarClient({ grup }: { grup?: string } = {}) 
   }, [yukle]);
 
   const gruplar = useMemo(() => {
+    if (anahtarlar) {
+      const secilen = anahtarlar
+        .map((k) => liste.find((a) => a.anahtar === k))
+        .filter((a): a is UygulamaAyari => a !== undefined);
+      return secilen.length ? [[baslik ?? "Ayarlar", secilen] as [string, UygulamaAyari[]]] : [];
+    }
     const m = new Map<string, UygulamaAyari[]>();
     for (const a of liste) {
       if (grup && a.grup !== grup) continue;
@@ -72,7 +85,7 @@ export default function TeleskorAyarlarClient({ grup }: { grup?: string } = {}) 
       m.set(a.grup, g);
     }
     return [...m.entries()];
-  }, [liste, grup]);
+  }, [liste, grup, anahtarlar, baslik]);
 
   const guncelle = (yeni: UygulamaAyari) => {
     setListe((l) => l.map((a) => (a.anahtar === yeni.anahtar ? yeni : a)));
@@ -118,7 +131,7 @@ export default function TeleskorAyarlarClient({ grup }: { grup?: string } = {}) 
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      {!grup && (
+      {!grup && !anahtarlar && (
       <div className="card">
         <div className="card-pad">
           <div className="card-title">Uygulama ayarları</div>
