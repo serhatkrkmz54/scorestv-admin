@@ -35,6 +35,7 @@ import { useEscIleKapat } from "@/lib/esc-kapat";
 import TeleskorAyarlarClient from "./TeleskorAyarlarClient";
 import OlcumSekmesi from "./premium/OlcumSekmesi";
 import SorularSekmesi from "./premium/SorularSekmesi";
+import KuponYorumlariSekmesi from "./premium/KuponYorumlariSekmesi";
 import DosyalarSekmesi, { DosyaHazirlatModal, IstihbaratBolumu, hazirlatMesaji } from "./premium/DosyalarSekmesi";
 import KalibrasyonSekmesi, { OlasilikSiniriNotu, RehberIsabetTablosu } from "./premium/KalibrasyonSekmesi";
 import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./premium/ortak";
@@ -50,6 +51,7 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./pre
  * Rehberler (liste, ayrıntı, gizle, yeniden üret, sonuç, V99 devre / maç sonu
  * yorumu) · Takım dosyaları (V100 istihbarat: bulgular, kaynaklar, kodla
  * atılanlar, bulgu gizleme, elle hazırlatma) · Sorular (V99 "Bu maça sor") ·
+ * Kupon yorumları (V102 "Kuponumu yorumla": ayaklar, toplam, yorum, silme) ·
  * Maç seç (herhangi bir maç için elle üretim; V100 iki takımın dosyası) ·
  * Ayarlar (Uygulama Ayarları'nın Premium grubu).
  * Kural api-1'de; her yazma gerekçe ister ve denetime geçer.
@@ -63,6 +65,7 @@ type Sekme =
   | "rehberler"
   | "dosyalar"
   | "sorular"
+  | "kuponlar"
   | "maclar"
   | "ayarlar";
 
@@ -74,6 +77,7 @@ const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "rehberler", ad: "Rehberler" },
   { kod: "dosyalar", ad: "Takım dosyaları" },
   { kod: "sorular", ad: "Sorular" },
+  { kod: "kuponlar", ad: "Kupon yorumları" },
   { kod: "maclar", ad: "Maç seç / üret" },
   { kod: "ayarlar", ad: "Ayarlar" },
 ];
@@ -155,7 +159,8 @@ export default function TeleskorPremiumClient() {
           <div className="card-title">TELE SKOR Premium</div>
           <div className="muted" style={{ fontSize: 13 }}>
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
-            takım dosyaları, maliyet, tutma karnesi, okunma ölçümü ve &quot;Bu maça sor&quot; soruları. Her değişiklik gerekçe
+            takım dosyaları, maliyet, tutma karnesi, okunma ölçümü, &quot;Bu maça sor&quot; soruları ve &quot;Kuponumu
+            yorumla&quot; yorumları. Her değişiklik gerekçe
             ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
             dosyasında.
           </div>
@@ -182,6 +187,7 @@ export default function TeleskorPremiumClient() {
       {sekme === "rehberler" && <RehberlerSekmesi onSorular={sorulariGoster} />}
       {sekme === "dosyalar" && <DosyalarSekmesi ayarlaraGec={() => setSekme("ayarlar")} />}
       {sekme === "sorular" && <SorularSekmesi key={soruMacId ?? "tum"} baslangicMacId={soruMacId} />}
+      {sekme === "kuponlar" && <KuponYorumlariSekmesi />}
       {sekme === "maclar" && <MaclarSekmesi />}
       {sekme === "ayarlar" && (
         <div style={{ display: "grid", gap: 12 }}>
@@ -189,9 +195,10 @@ export default function TeleskorPremiumClient() {
             Değişiklik kaydedildiği an geçerli. &quot;Kimler okuyabilir = ABONE&quot; iken yalnız Üyeler sekmesinde
             Premium verilen hesaplar okur. &quot;Menüde kime görünsün = UYELER&quot; menü satırını da yalnız onlara
             gösterir (1.0.83 ve sonrası uygulama). Analiz Merkezi, devre arası ve maç sonu yorumu, &quot;Bu maça
-            sor&quot; (günlük hak ve toplam tavan), Premium gönderi tavanları, takım dosyası (istihbarat) ve olasılık
+            sor&quot; (günlük hak ve toplam tavan), Premium gönderi tavanları, takım dosyası (istihbarat), olasılık
             sınırı (yapay zekânın olasılığı istatistik modelinden en çok kaç puan ayrılabilir; isabete etkisi
-            Kalibrasyon sekmesinde) ayarları da bu grupta.
+            Kalibrasyon sekmesinde), canlı kazanma olasılığı ve &quot;Kuponumu yorumla&quot; (günlük hak ve toplam
+            tavan) ayarları da bu grupta.
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>
@@ -268,8 +275,11 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
   );
   // V100: takım dosyası maliyeti (eski sunucuda alan yok, sütun çizilmez).
   const dosyaKirilimi = o.gunluk.some((g) => g.maliyetDosya != null);
-  // Dokuz kutu dört sütunda tek kutuluk sıra bırakır; üçerli dizilir.
-  const kutuSayisi = 6 + [s.bugunSoru, s.bugunYorum, s.bugunDosya].filter((x) => x != null).length;
+  // V102: kupon yorumu maliyeti (eski sunucuda alan yok, sütun çizilmez).
+  const kuponKirilimi = o.gunluk.some((g) => g.maliyetKupon != null);
+  // Dokuz kutu dört sütunda tek kutuluk sıra bırakır: üçerli; on kutu beşerli.
+  const kutuSayisi = 6 + [s.bugunSoru, s.bugunYorum, s.bugunDosya, s.bugunKupon].filter((x) => x != null).length;
+  const kutuSinifi = kutuSayisi === 9 ? " uc-sutun" : kutuSayisi === 10 ? " bes-sutun" : "";
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <div className="card card-pad" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -310,7 +320,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         </div>
       )}
 
-      <div className={`stat-grid${kutuSayisi === 9 ? " uc-sutun" : ""}`}>
+      <div className={`stat-grid${kutuSinifi}`}>
         <Kutu baslik="Aktif üye" deger={s.aktifUye} ipucu={`toplam kayıt ${s.toplamUye}`} />
         <Kutu baslik="Yaklaşan rehber" deger={s.yaklasan} ipucu={`${s.gizli} gizli · ${s.hata} hata`} />
         <Kutu baslik="Bugün üretilen" deger={`${s.bugunUretilen} / ${a.gunlukTavan}`} ipucu={`${s.bugunHata} başarısız deneme`} />
@@ -325,6 +335,9 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         )}
         {s.bugunDosya != null && (
           <Kutu baslik="Bugün takım dosyası" deger={sayi(s.bugunDosya)} ipucu="istihbarat (Türkiye günü)" />
+        )}
+        {s.bugunKupon != null && (
+          <Kutu baslik="Bugün kupon yorumu" deger={sayi(s.bugunKupon)} ipucu={'yazılan "Kuponumu yorumla" yorumu (Türkiye günü)'} />
         )}
       </div>
 
@@ -390,6 +403,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
                     </>
                   )}
                   {dosyaKirilimi && <th style={{ textAlign: "right" }}>Dosya</th>}
+                  {kuponKirilimi && <th style={{ textAlign: "right" }}>Kupon</th>}
                 </tr>
               </thead>
               <tbody>
@@ -408,6 +422,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
                       </>
                     )}
                     {dosyaKirilimi && <td style={{ textAlign: "right" }}>{dolar(g.maliyetDosya, 3)}</td>}
+                    {kuponKirilimi && <td style={{ textAlign: "right" }}>{dolar(g.maliyetKupon, 3)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -417,7 +432,8 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         {kirilim && (
           <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
             Maliyet kırılımı: rehber üretimi · devre arası ve maç sonu yorumu · &quot;Bu maça sor&quot; cevabı
-            {dosyaKirilimi ? " · takım dosyası (istihbarat)" : ""}.
+            {dosyaKirilimi ? " · takım dosyası (istihbarat)" : ""}
+            {kuponKirilimi ? " · kupon yorumu" : ""}.
           </div>
         )}
       </div>

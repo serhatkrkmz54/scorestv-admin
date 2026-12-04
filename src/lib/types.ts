@@ -2255,6 +2255,8 @@ export interface PremiumOzet {
     bugunYorum?: number;
     /** V100: bugün hazırlanan takım dosyası (eski sunucuda yok). */
     bugunDosya?: number;
+    /** V102: bugün istenen "Kuponumu yorumla" yorumu (Türkiye günü; eski sunucuda yok). */
+    bugunKupon?: number;
   };
   gunluk: {
     gun: string;
@@ -2268,6 +2270,8 @@ export interface PremiumOzet {
     maliyetSoru?: number;
     /** V100: takım dosyalarının maliyeti (eski sunucuda yok). */
     maliyetDosya?: number;
+    /** V102: kupon yorumlarının maliyeti (eski sunucuda yok). */
+    maliyetKupon?: number;
   }[];
   karne: { son30?: PremiumKarneDonemi; tum?: PremiumKarneDonemi };
   /** Katman 4: yapay zekânın olasılığı istatistik modelinden en çok kaç puan ayrılabilir (eski sunucuda yok). */
@@ -2486,6 +2490,8 @@ export interface PremiumOlcum {
     soru?: PremiumYorumOlcumu;
     /** V100: takım dosyaları (eski sunucuda yok). */
     dosya?: PremiumYorumOlcumu;
+    /** V102: "Kuponumu yorumla" yorumları (eski sunucuda yok). */
+    kupon?: PremiumYorumOlcumu;
   };
 }
 
@@ -2509,6 +2515,85 @@ export interface PremiumSoru {
 export interface PremiumSoruSayfasi {
   toplam: number;
   satirlar: PremiumSoru[];
+}
+
+// ---- "Kuponumu yorumla" (V102, GET/DELETE /api/v1/admin/premium/kupon-yorumlari) ----
+
+/**
+ * Kuponun bir ayağı — sayılar İSTEK ANINDA kodla hesaplanıp saklanır
+ * (`KuponHesabi`); alan yoksa o bilgi yok (sunucu boş alan yazmaz).
+ */
+export interface PremiumKuponAyagi {
+  sira: number;
+  macId: number;
+  /** "Ev - Dep"; motorda olmayan maçta yok. */
+  mac?: string | null;
+  baslama?: string | null;
+  /** MS | SKOR | ALT_UST_2_5 | KG */
+  pazar: string;
+  secim: string;
+  /** Tahminin Türkçe adı ("Ev sahibi kazanır"). */
+  ad: string;
+  durum: "BASLAMADI" | "CANLI" | "BITTI" | "OYNANMIYOR" | string;
+  /** Normal süre skoru ("1-0"); başlamamış / oynanmayan maçta yok. */
+  skor?: string | null;
+  dakika?: number | null;
+  /** Kodun olasılığı, yüzde. */
+  olasilik?: number | null;
+  /** Normal süre bittiyse. */
+  sonuc?: "TUTTU" | "TUTMADI" | string | null;
+  /** Marjsız piyasa olasılığı, yüzde. */
+  piyasa?: number | null;
+  oran?: number | null;
+  oranKaynagi?: "KULLANICI" | "PIYASA" | string | null;
+  /** Olasılık − piyasa, puan (yalnız başlamamış maçta, piyasa varsa). */
+  fark?: number | null;
+  deger?: "DEGERLI" | "SINIRDA" | "KARSILAMIYOR" | string | null;
+}
+
+export interface PremiumKuponToplami {
+  olasilik?: number | null;
+  piyasa?: number | null;
+  oran?: number | null;
+  /** 1 birim için yüzde: p × oran − 1. */
+  beklenenGetiri?: number | null;
+  ayak: number;
+  tutan: number;
+  tutmayan: number;
+  oynanmayan?: number | null;
+  durum: "SURUYOR" | "TUTTU" | "YATTI" | string;
+}
+
+export interface PremiumKuponHesabi {
+  ayaklar: PremiumKuponAyagi[];
+  toplam: PremiumKuponToplami;
+  /** Karara bağlanmamış ayaklardan en düşük olasılıklı. */
+  enZayif?: { sira: number; olasilik: number } | null;
+  /** Aynı maçta 2+ ayak: birlikte hesaplanır, bağımsız değil. */
+  ayniMac?: { macId: number; mac?: string | null; birlikte: number; ayriAyriCarpim: number }[] | null;
+}
+
+export interface PremiumKuponYorumu {
+  id: number;
+  userId: number;
+  kullaniciAdi?: string | null;
+  /** Yorum bir gönderiden (kendi tahmin / kupon gönderisi) istendiyse. */
+  gonderiId?: number | null;
+  hesap?: PremiumKuponHesabi | null;
+  yorum?: string | null;
+  /** Panel işleyicinin iç durumunu da görür: ISLENIYOR. */
+  durum: "BEKLIYOR" | "ISLENIYOR" | "CEVAPLANDI" | "HATA" | string;
+  hata?: string | null;
+  maliyet?: number | null;
+  zaman: string;
+  cevaplandi?: string | null;
+}
+
+export interface PremiumKuponYorumSayfasi {
+  toplam: number;
+  sayfa?: number;
+  boyut?: number;
+  satirlar: PremiumKuponYorumu[];
 }
 
 export interface PremiumMac {

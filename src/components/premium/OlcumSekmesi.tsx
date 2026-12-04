@@ -16,8 +16,8 @@ import { Kutu, dolar, gunYaz, hataMetni, ligListesi, okumaHatasi, sayi, tarih, y
  *
  * <p>Huni (uygulamanın olayları + sunucunun kendi saydıkları, sıra
  * sunucunun), olayların gün gün grafiği, üyelik sayaçları, lig başına maliyet
- * ve okunma, okunmayan rehberler, devre / maç sonu yorumu, "Bu maça sor" ve
- * (V100) takım dosyası sayaçları.
+ * ve okunma, okunmayan rehberler, devre / maç sonu yorumu, "Bu maça sor",
+ * (V100) takım dosyası ve (V102) "Kuponumu yorumla" sayaçları.
  *
  * <p>"Otomatik üretimden çıkar": ligi `premium_rehber_ligler` ayarından
  * çıkarır — Ayarlar sekmesinin AYNI yazma yolu (`PUT /ayarlar/{anahtar}`,
@@ -123,6 +123,11 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
   const bayat = !!veri && veri.anahtar !== anahtar;
   // V100: takım dosyaları (eski api-1'de alan yok, kutu çizilmez).
   const dosya = o?.yorumlar.dosya ?? null;
+  // V102: kupon yorumları (eski api-1'de alan yok, kutu çizilmez).
+  const kupon = o?.yorumlar.kupon ?? null;
+  // Kutu sayısı 4, 5 ya da 6: tek kutuluk sıra kalmasın (5 beşerli, 6 üçerli).
+  const yorumKutusu = 4 + (dosya ? 1 : 0) + (kupon ? 1 : 0);
+  const yorumSinifi = yorumKutusu === 6 ? " uc-sutun" : yorumKutusu === 5 ? " bes-sutun" : "";
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -198,7 +203,7 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
             />
           </div>
 
-          <div className={`stat-grid${dosya ? " bes-sutun" : ""}`}>
+          <div className={`stat-grid${yorumSinifi}`}>
             <Kutu
               baslik="Devre arası yorumu"
               deger={sayi(o.yorumlar.devre?.adet ?? 0)}
@@ -226,16 +231,34 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                 }`}
               />
             )}
+            {kupon && (
+              <Kutu
+                baslik="Kupon yorumu"
+                deger={sayi(kupon.adet)}
+                ipucu={`yazılan · ${sayi(kupon.hata ?? 0)} hata · ${dolar(kupon.maliyet, 3)}${
+                  kupon.adet > 0 ? ` · yorum başına ${dolar(kupon.maliyet / kupon.adet, 4)}` : ""
+                }`}
+              />
+            )}
             <Kutu
-              baslik={dosya ? "Yorum + soru + dosya" : "Yorum + soru maliyeti"}
+              baslik={
+                dosya && kupon
+                  ? "Yorum + soru + dosya + kupon"
+                  : dosya
+                    ? "Yorum + soru + dosya"
+                    : kupon
+                      ? "Yorum + soru + kupon"
+                      : "Yorum + soru maliyeti"
+              }
               deger={dolar(
                 (o.yorumlar.devre?.maliyet ?? 0) +
                   (o.yorumlar.macSonu?.maliyet ?? 0) +
                   (o.yorumlar.soru?.maliyet ?? 0) +
-                  (dosya?.maliyet ?? 0),
+                  (dosya?.maliyet ?? 0) +
+                  (kupon?.maliyet ?? 0),
                 3,
               )}
-              ipucu={dosya ? `toplam maliyet · son ${o.donem.gun} gün` : `son ${o.donem.gun} gün`}
+              ipucu={dosya || kupon ? `toplam maliyet · son ${o.donem.gun} gün` : `son ${o.donem.gun} gün`}
             />
           </div>
 

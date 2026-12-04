@@ -127,6 +127,7 @@ export const OLAY_TR: Record<string, string> = {
   PREMIUM_REHBER_YONETILDI: "Premium rehberine yönetici işlemi",
   PREMIUM_SORU_SILINDI: "Premium sorusu silindi",
   PREMIUM_DOSYA_YONETILDI: "Premium takım dosyasına yönetici işlemi",
+  PREMIUM_KUPON_YORUMU_SILINDI: "Premium kupon yorumu silindi",
 
   // Bakım
   AUDIT_LOG_PRUNED: "Eski kayıtlar silindi",
@@ -193,6 +194,7 @@ export const YONETICI_OLAYLARI = [
   "PREMIUM_REHBER_YONETILDI",
   "PREMIUM_SORU_SILINDI",
   "PREMIUM_DOSYA_YONETILDI",
+  "PREMIUM_KUPON_YORUMU_SILINDI",
   "BILDIRIM_UZLASTIRILDI",
   "SAYAC_SIFIRLANDI",
   "AUDIT_LOG_VIEWED",
@@ -233,6 +235,8 @@ export const KONU_TR: Record<string, string> = {
   not: "İç not",
   "premium-rehber": "Premium rehberi (maç)",
   "premium-dosya": "Premium takım dosyası",
+  "premium-soru": "Premium sorusu",
+  "premium-kupon": "Premium kupon yorumu",
   takim: "Takım",
 };
 

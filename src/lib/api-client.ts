@@ -12,6 +12,7 @@ import type {
   PremiumMacListesi,
   PremiumOlcum,
   PremiumSoruSayfasi,
+  PremiumKuponYorumSayfasi,
   PremiumYorumTuru,
   PremiumDosyaListesi,
   PremiumDosyaDetayi,
@@ -1054,6 +1055,19 @@ export async function apiPremiumSorular(sayfa: number, boyut = 50, macId?: numbe
 /** V99: soruyu cevabıyla siler (204; denetime geçer). */
 export async function apiPremiumSoruSil(id: number, reason: string): Promise<void> {
   const res = await fetch(`/api/teleskor/premium/sorular/${id}`, jsonInit("DELETE", { reason }));
+  await parse<unknown>(res);
+}
+
+/** V102: "Kuponumu yorumla" yorumları, en yeni önce, sayfa sayfa (eski api-1'de uç yok: 404). */
+export async function apiPremiumKuponYorumlari(sayfa: number, boyut = 50): Promise<PremiumKuponYorumSayfasi> {
+  const p = new URLSearchParams({ sayfa: String(sayfa), boyut: String(boyut) });
+  const res = await fetch(`/api/teleskor/premium/kupon-yorumlari?${p}`, { cache: "no-store" });
+  return parse<PremiumKuponYorumSayfasi>(res);
+}
+
+/** V102: kupon yorumunu siler (204; gerekçe en az 3, denetime geçer — kupon ve yorum metni yazılmaz). */
+export async function apiPremiumKuponYorumuSil(id: number, reason: string): Promise<void> {
+  const res = await fetch(`/api/teleskor/premium/kupon-yorumlari/${id}`, jsonInit("DELETE", { reason }));
   await parse<unknown>(res);
 }
 

@@ -4789,3 +4789,54 @@ td .switch {
     display: none;
   }
 }
+
+/* ---------- TELE SKOR Premium: "Kuponumu yorumla" defteri (V102) ----------
+   Açılan satır: ayak tablosu kendi kutusunda kayar (.table-wrap), toplam
+   kutuları, en zayıf ayak, aynı maç bağı, yorum. En zayıf ayak yalnız renkle
+   değil, hücredeki "en zayıf" yazısıyla da işaretli. */
+.premium-kupon-ayrinti {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  min-width: 0;
+}
+.premium-kupon-ayrinti > * {
+  min-width: 0;
+}
+.premium-kupon-ayrinti .table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.premium-kupon-ayaklar th.sayi,
+.premium-kupon-ayaklar td.sayi {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.premium-kupon-ayaklar tr.en-zayif td {
+  background: var(--warning-soft);
+}
+.premium-kupon-bag {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
+@media (max-width: 640px) {
+  /* Dokuz sütun telefonun "en az 640 px" kuralında maç adını üç satıra
+     kırıyordu: tablo biraz daha geniş, kutusunda yana kayar. */
+  .premium-kupon-ayrinti .table-wrap > table.data-table.premium-kupon-ayaklar {
+    min-width: 820px;
+  }
+}
+@media (max-width: 560px) {
+  /* Dört toplam kutusu telefonda ikişerli (tek sütunda dört uzun kart). */
+  .premium-kupon-ayrinti .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
