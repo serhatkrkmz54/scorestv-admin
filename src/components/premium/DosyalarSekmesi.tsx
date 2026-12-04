@@ -23,6 +23,7 @@ import type {
   PremiumIstihbaratDosyasi,
 } from "@/lib/types";
 import TeleskorOnayModal from "../TeleskorOnayModal";
+import { useEscIleKapat } from "@/lib/esc-kapat";
 import { Kutu, bugunTR, dolar, gunYaz, hataMetni, okumaHatasi, sayi, tarih } from "./ortak";
 
 /**
@@ -837,6 +838,7 @@ export function DosyaDetayi({
   ust?: boolean;
 }) {
   const [surum, setSurum] = useState(0);
+  const pencere = useEscIleKapat(onKapat);
   const [d, setD] = useState<PremiumDosyaDetayi | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<{ tur: "basari" | "uyari"; metin: string } | null>(null);
@@ -962,7 +964,13 @@ export function DosyaDetayi({
   // penceresi kapansın (tıklama ayrıntının arka planına kabarıp onu da kapatmasın).
   return (
     <>
-      <div className="modal-overlay" style={ust ? { zIndex: 105 } : undefined} onClick={onKapat} data-dosya-detayi={id}>
+      <div
+        ref={pencere}
+        className="modal-overlay"
+        style={ust ? { zIndex: 105 } : undefined}
+        onClick={onKapat}
+        data-dosya-detayi={id}
+      >
         <div className="modal" style={{ maxWidth: 920 }} onClick={(e) => e.stopPropagation()}>
           <div className="modal-header">
             <div className="card-title" style={{ margin: 0 }}>

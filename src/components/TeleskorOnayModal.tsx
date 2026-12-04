@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ApiError } from "@/lib/api-client";
+import { useEscIleKapat } from "@/lib/esc-kapat";
 
 /**
  * TEK METİN ALANLI ONAY MODALI — Teleskor işlemleri için ortak.
@@ -76,6 +77,7 @@ export default function TeleskorOnayModal({
   const [secilen, setSecilen] = useState(secim?.varsayilan ?? "");
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+  const pencere = useEscIleKapat(onKapat);
 
   const enAz = Math.max(1, enAzUzunluk);
   const gecerli = !zorunlu || deger.trim().length >= enAz;
@@ -96,7 +98,7 @@ export default function TeleskorOnayModal({
 
   return (
     // zIndex 110: bu modal DETAY modalının (100) üstünde açılıyor.
-    <div className="modal-overlay" style={{ zIndex: 110 }} onClick={onKapat}>
+    <div ref={pencere} className="modal-overlay" style={{ zIndex: 110 }} onClick={onKapat}>
       <div
         className="modal"
         style={{ maxWidth: 520 }}

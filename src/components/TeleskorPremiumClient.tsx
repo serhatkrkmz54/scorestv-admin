@@ -31,6 +31,7 @@ import type {
   TeleskorUserSummary,
 } from "@/lib/types";
 import TeleskorOnayModal from "./TeleskorOnayModal";
+import { useEscIleKapat } from "@/lib/esc-kapat";
 import TeleskorAyarlarClient from "./TeleskorAyarlarClient";
 import OlcumSekmesi from "./premium/OlcumSekmesi";
 import SorularSekmesi from "./premium/SorularSekmesi";
@@ -1008,6 +1009,7 @@ function RehberDetayi({
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [islem, setIslem] = useState<Islem | null>(null);
+  const pencere = useEscIleKapat(onKapat);
 
   const yukle = useCallback(
     () =>
@@ -1059,7 +1061,7 @@ function RehberDetayi({
   const basladi = !!d && simdi > 0 && new Date(d.baslama).getTime() <= simdi;
   const okuma = d?.okuma && typeof d.okuma === "object" ? d.okuma : null;
   return (
-    <div className="modal-overlay" onClick={onKapat}>
+    <div ref={pencere} className="modal-overlay" onClick={onKapat}>
       <div className="modal" style={{ maxWidth: 920 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="card-title" style={{ margin: 0 }}>
