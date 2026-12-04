@@ -32,7 +32,7 @@ type Donem = (typeof DONEMLER)[number];
 const LIG_AYARI = "premium_rehber_ligler";
 
 /** Uygulamanın değil sunucunun saydığı olaylar (sözleşme 4a). */
-const SUNUCU_OLAYLARI = new Set(["REHBER_OKUNDU", "SORU_SORULDU", "UYELIK_BASLADI"]);
+const SUNUCU_OLAYLARI = new Set(["REHBER_OKUNDU", "SORU_SORULDU", "UYELIK_BASLADI", "KUPON_YORUMLATILDI"]);
 
 /** Gün gün grafiğin çizgileri; ad varsa huniden gelir. */
 const GRAFIK_OLAYLARI: { olay: string; renk: string; yedekAd: string }[] = [
@@ -40,6 +40,7 @@ const GRAFIK_OLAYLARI: { olay: string; renk: string; yedekAd: string }[] = [
   { olay: "REHBER_LISTESI", renk: "var(--info)", yedekAd: "Rehber listesi açıldı" },
   { olay: "REHBER_OKUNDU", renk: "var(--success)", yedekAd: "Rehber okundu" },
   { olay: "SORU_SORULDU", renk: "var(--warning)", yedekAd: "Soru soruldu" },
+  { olay: "KUPON_YORUMLATILDI", renk: "var(--danger)", yedekAd: "Kupon yorumlatıldı" },
 ];
 
 type Kip = "tekil" | "toplam";
