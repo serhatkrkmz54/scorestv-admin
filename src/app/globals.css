@@ -4633,3 +4633,159 @@ td .switch {
 .premium-istihbarat-dosya .premium-bulgu {
   background: var(--surface);
 }
+
+/* ---------- TELE SKOR Premium kalibrasyonu (katman 4) ----------
+   Tablolar kendi kutusunda kayar (.table-wrap); ızgaralar minmax(0, 1fr):
+   geniş tablo sayfayı yana taşırmasın. Vurgu yalnız renkle değil, yazıyla da
+   ("mevcut", "en iyi: MS"). */
+.premium-kalibrasyon-giris p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+.premium-kalibrasyon-giris p b {
+  color: var(--text);
+}
+.premium-isabet-izgara {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-top: 12px;
+}
+@media (max-width: 1100px) {
+  .premium-isabet-izgara {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.premium-isabet-tablo th.sayi,
+.premium-isabet-tablo td.sayi {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.premium-isabet-tablo tr.taban td {
+  color: var(--text-muted);
+  font-style: italic;
+  border-top: 1px dashed var(--border-strong);
+}
+.premium-isabet-tablo tr.mevcut td {
+  background: var(--info-soft);
+}
+.premium-isabet-tablo td.en-iyi {
+  font-weight: 700;
+  color: var(--success);
+}
+.data-table.premium-sik th,
+.data-table.premium-sik td {
+  padding: 8px 10px;
+}
+.premium-farklar {
+  display: grid;
+  gap: 8px;
+}
+.premium-fark {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  min-width: 0;
+}
+.premium-fark-ust {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.premium-fark-baslik {
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 0;
+}
+.premium-fark-sayi {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.premium-guvenilirlik {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.premium-guv-cubuk {
+  display: grid;
+  gap: 3px;
+  width: 40px;
+}
+.premium-guv-cubuk > div {
+  height: 5px;
+  border-radius: 3px;
+  min-width: 1px;
+}
+.premium-sinir-kutusu {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 640px) {
+  .premium-sinir-kutusu {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+.premium-sinir-etiket {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.premium-sinir-deger {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.premium-tarama-ozeti {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--text-muted);
+  display: grid;
+  gap: 3px;
+}
+/* Başlıklar sarabilir (telefonun genel "th nowrap" kuralı burada geçmez):
+   dar ekranda Brier sütunları görünür kalsın, tablo yana kaymasın. */
+.data-table.premium-isabet-tablo th {
+  white-space: normal;
+}
+.premium-th-alt {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.premium-tarama-deger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+}
+@media (max-width: 640px) {
+  /* Bu tablolar dar sütunlu ve sarabilir: telefonun "tablo en az 640 px"
+     kuralı burada değerleri kutunun dışına itiyordu. */
+  .table-wrap > table.data-table.premium-sik {
+    min-width: 0;
+  }
+  .data-table.premium-sik th,
+  .data-table.premium-sik td {
+    padding: 8px 6px;
+  }
+  .premium-guv-cubuk-hucre {
+    display: none;
+  }
+}

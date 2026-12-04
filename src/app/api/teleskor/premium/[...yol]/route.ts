@@ -4,7 +4,7 @@ import { teleskorJson } from "@/lib/teleskor";
 import { teleskorAdmin, teleskorResponse } from "@/lib/teleskor-guard";
 
 /**
- * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99, V100, V101).
+ * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99, V100, V101, katman 4).
  *
  * Kural api-1'de (gerekçe, süre, denetim kaydı); burası yalnız yöneticiyi
  * doğrular ve İZİNLİ yöntem + yol çiftlerini geçirir. Listede olmayan her
@@ -35,6 +35,8 @@ const IZINLI: { yontem: string; kalip: RegExp }[] = [
   // V101: ekip teyidi ve kendi verimizle yeniden doğrulama.
   { yontem: "PUT", kalip: new RegExp(`^dosyalar/${KIMLIK}/bulgular/\\d{1,3}/onay$`) },
   { yontem: "POST", kalip: new RegExp(`^dosyalar/${KIMLIK}/dogrula$`) },
+  // Katman 4: olasılıkların isabeti (Brier), salt okuma.
+  { yontem: "GET", kalip: /^kalibrasyon$/ },
 ];
 
 /** Yol başına geçirilen sorgu parametreleri (başkası atılır). */
@@ -44,6 +46,7 @@ const SORGU: Record<string, string[]> = {
   olcum: ["gun"],
   sorular: ["sayfa", "boyut", "macId"],
   dosyalar: ["gun", "q", "durum", "limit"],
+  kalibrasyon: ["gun"],
 };
 
 type Baglam = { params: Promise<{ yol: string[] }> };

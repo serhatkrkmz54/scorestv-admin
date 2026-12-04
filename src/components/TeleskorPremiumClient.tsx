@@ -35,6 +35,7 @@ import TeleskorAyarlarClient from "./TeleskorAyarlarClient";
 import OlcumSekmesi from "./premium/OlcumSekmesi";
 import SorularSekmesi from "./premium/SorularSekmesi";
 import DosyalarSekmesi, { DosyaHazirlatModal, IstihbaratBolumu, hazirlatMesaji } from "./premium/DosyalarSekmesi";
+import KalibrasyonSekmesi, { OlasilikSiniriNotu, RehberIsabetTablosu } from "./premium/KalibrasyonSekmesi";
 import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./premium/ortak";
 
 /**
@@ -43,7 +44,8 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./pre
  * edebilsin").
  *
  * Sekmeler: Özet (durum, maliyet, karne) · Ölçüm (V99: huni, lig başına
- * maliyet / okunma, okunmayan rehberler) · Üyeler (ver / süre / kaldır) ·
+ * maliyet / okunma, okunmayan rehberler) · Kalibrasyon (katman 4: olasılıkların
+ * isabeti, Brier; olasılık sınırının etkisi) · Üyeler (ver / süre / kaldır) ·
  * Rehberler (liste, ayrıntı, gizle, yeniden üret, sonuç, V99 devre / maç sonu
  * yorumu) · Takım dosyaları (V100 istihbarat: bulgular, kaynaklar, kodla
  * atılanlar, bulgu gizleme, elle hazırlatma) · Sorular (V99 "Bu maça sor") ·
@@ -52,11 +54,21 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./pre
  * Kural api-1'de; her yazma gerekçe ister ve denetime geçer.
  */
 
-type Sekme = "ozet" | "olcum" | "uyeler" | "rehberler" | "dosyalar" | "sorular" | "maclar" | "ayarlar";
+type Sekme =
+  | "ozet"
+  | "olcum"
+  | "kalibrasyon"
+  | "uyeler"
+  | "rehberler"
+  | "dosyalar"
+  | "sorular"
+  | "maclar"
+  | "ayarlar";
 
 const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "ozet", ad: "Özet" },
   { kod: "olcum", ad: "Ölçüm" },
+  { kod: "kalibrasyon", ad: "Kalibrasyon" },
   { kod: "uyeler", ad: "Üyeler" },
   { kod: "rehberler", ad: "Rehberler" },
   { kod: "dosyalar", ad: "Takım dosyaları" },
@@ -164,6 +176,7 @@ export default function TeleskorPremiumClient() {
       </div>
       {sekme === "ozet" && <OzetSekmesi gec={setSekme} />}
       {sekme === "olcum" && <OlcumSekmesi rehberAc={setOlcumRehber} />}
+      {sekme === "kalibrasyon" && <KalibrasyonSekmesi ayarlaraGec={() => setSekme("ayarlar")} />}
       {sekme === "uyeler" && <UyelerSekmesi />}
       {sekme === "rehberler" && <RehberlerSekmesi onSorular={sorulariGoster} />}
       {sekme === "dosyalar" && <DosyalarSekmesi ayarlaraGec={() => setSekme("ayarlar")} />}
@@ -175,8 +188,9 @@ export default function TeleskorPremiumClient() {
             Değişiklik kaydedildiği an geçerli. &quot;Kimler okuyabilir = ABONE&quot; iken yalnız Üyeler sekmesinde
             Premium verilen hesaplar okur. &quot;Menüde kime görünsün = UYELER&quot; menü satırını da yalnız onlara
             gösterir (1.0.83 ve sonrası uygulama). Analiz Merkezi, devre arası ve maç sonu yorumu, &quot;Bu maça
-            sor&quot; (günlük hak ve toplam tavan), Premium gönderi tavanları ve takım dosyası (istihbarat) ayarları da
-            bu grupta.
+            sor&quot; (günlük hak ve toplam tavan), Premium gönderi tavanları, takım dosyası (istihbarat) ve olasılık
+            sınırı (yapay zekânın olasılığı istatistik modelinden en çok kaç puan ayrılabilir; isabete etkisi
+            Kalibrasyon sekmesinde) ayarları da bu grupta.
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>
@@ -330,6 +344,12 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
             <Satir ad="Günlük üretim tavanı" deger={String(a.gunlukTavan)} />
             <Satir ad="Cihaz / saatlik istek tavanı" deger={`${a.cihazTavani || "sınırsız"} oturum/gün · ${a.saatlikIstek} istek/saat`} />
             <Satir ad="Modele ek talimat" deger={a.ekTalimat ? a.ekTalimat : "yok"} />
+            {o.olasilikSiniri != null && (
+              <Satir
+                ad="Olasılık sınırı"
+                deger={`±${o.olasilikSiniri} puan — yapay zekânın olasılığı istatistik modelinden en çok bu kadar ayrılabilir`}
+              />
+            )}
             <Satir ad="Tur aralığı (.env)" deger={`${o.durum.turSaniye} sn`} />
           </tbody>
         </table>
@@ -1121,6 +1141,15 @@ function RehberDetayi({
                     MS 1 %{ol.ms1 ?? "?"} · X %{ol.msX ?? "?"} · MS 2 %{ol.ms2 ?? "?"} · 2,5 Üst %{ol.ust25 ?? "?"} · KG Var %
                     {ol.kgVar ?? "?"} · olası skorlar: {(o.skorlar ?? []).join(", ") || "—"} · güven: {o.guven ?? "—"}
                   </div>
+                  {o.olasilikSiniri && (
+                    <div style={{ marginBottom: 8 }}>
+                      <OlasilikSiniriNotu
+                        s={o.olasilikSiniri}
+                        son={ol}
+                        temel={d.kunye?.analiz?.gucDengesi?.model ?? null}
+                      />
+                    </div>
+                  )}
                   <table className="data-table">
                     <tbody>
                       <TercihSatiri ad="Ana tercih" t={o.anaTercih} sonuc={d.sonuc?.anaTercih} />
@@ -1137,6 +1166,8 @@ function RehberDetayi({
                   {d.sonuc.skorTahmini ?? "—"} · sonuçlandı {tarih(d.sonuclandi)}
                 </div>
               )}
+
+              {d.isabet && <RehberIsabetTablosu isabet={d.isabet} />}
 
               <div>
                 <div style={{ fontWeight: 600, marginBottom: 6 }}>Metin (kullanıcının gördüğü)</div>

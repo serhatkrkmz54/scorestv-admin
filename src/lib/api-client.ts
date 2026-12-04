@@ -16,6 +16,7 @@ import type {
   PremiumDosyaListesi,
   PremiumDosyaDetayi,
   PremiumDosyaUretYaniti,
+  PremiumKalibrasyon,
 } from "./types";
 import type {
   OyuncuOdul,
@@ -1029,6 +1030,17 @@ export async function apiPremiumMaclar(gun: string, q?: string): Promise<Premium
 export async function apiPremiumOlcum(gun: number): Promise<PremiumOlcum> {
   const res = await fetch(`/api/teleskor/premium/olcum?gun=${gun}`, { cache: "no-store" });
   return parse<PremiumOlcum>(res);
+}
+
+/**
+ * Katman 4: olasılıkların isabeti (Brier) — yapay zekâ (kartta / sınırdan önce),
+ * istatistik modeli, piyasa; eşleştirilmiş farklar, güvenilirlik tablosu,
+ * istatistik modelinin taraması. `gun` 0 = bütün zamanlar, 1-3650.
+ * Eski api-1'de uç yok (404).
+ */
+export async function apiPremiumKalibrasyon(gun: number): Promise<PremiumKalibrasyon> {
+  const res = await fetch(`/api/teleskor/premium/kalibrasyon?gun=${gun}`, { cache: "no-store" });
+  return parse<PremiumKalibrasyon>(res);
 }
 
 /** V99: "Bu maça sor" soruları, en yeni önce; `macId` verilirse yalnız o maç. */

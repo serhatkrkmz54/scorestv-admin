@@ -2270,6 +2270,8 @@ export interface PremiumOzet {
     maliyetDosya?: number;
   }[];
   karne: { son30?: PremiumKarneDonemi; tum?: PremiumKarneDonemi };
+  /** Katman 4: yapay zekânın olasılığı istatistik modelinden en çok kaç puan ayrılabilir (eski sunucuda yok). */
+  olasilikSiniri?: number;
 }
 
 export interface PremiumUye {
@@ -2304,6 +2306,11 @@ export interface PremiumKunye {
   ev?: { id?: number; ad?: string; logo?: string };
   dep?: { id?: number; ad?: string; logo?: string };
   hafta?: string;
+  /**
+   * Derin analiz (3 Ara): yalnız tek rehber ayrıntısında. Panel yalnız güç
+   * dengesindeki istatistik modelini (katman 4 sınırının temeli) okur.
+   */
+  analiz?: { gucDengesi?: { model?: Record<string, unknown> | null; piyasa?: Record<string, unknown> | null } | null } | null;
 }
 
 export interface PremiumTercih {
@@ -2392,6 +2399,8 @@ export interface PremiumRehberDetayi extends PremiumRehberSatiri {
     anaTercih?: PremiumTercih;
     alternatif?: PremiumTercih;
     uzakDur?: PremiumTercih;
+    /** Katman 4: yapay zekânın olasılığı sınıra çekildiyse (yoksa alan yok). */
+    olasilikSiniri?: PremiumOlasilikSiniri | null;
   } | null;
   paket?: unknown;
   girdiToken?: number | null;
@@ -2405,6 +2414,19 @@ export interface PremiumRehberDetayi extends PremiumRehberSatiri {
   soruSayisi?: number | null;
   /** V101: rehberin kullandığı iki takım dosyası (yoksa alan yok). */
   istihbarat?: { ev?: PremiumIstihbaratDosyasi | null; dep?: PremiumIstihbaratDosyasi | null } | null;
+  /** Katman 4: sonuçlanmış rehberin pazar → kaynak → Brier'i (sonuçlanmamışsa ya da eski sunucuda yok). */
+  isabet?: PremiumRehberIsabeti | null;
+}
+
+/**
+ * Katman 4: rehber özetindeki sınır kaydı — `ham` yapay zekânın ilk
+ * olasılıkları, `alanlar` sınırın değiştirdiği alanlar (ms1, msX, ms2,
+ * ust25, kgVar), `sinir` o üretimdeki puan.
+ */
+export interface PremiumOlasilikSiniri {
+  sinir: number;
+  ham: Record<string, number>;
+  alanlar?: string[];
 }
 
 /** V99: elle yeniden üretilen yorumun türü. */
@@ -2717,4 +2739,97 @@ export interface PremiumDosyaUretYaniti {
   takimId: number;
   takim: string;
   kuyrukta: boolean;
+}
+
+// ---- TELE SKOR Premium katman 4: olasılıkların isabeti (GET /api/v1/admin/premium/kalibrasyon) ----
+
+/** Olasılık kaynakları, panelde bu sırayla. */
+export type PremiumIsabetKaynagi = "yapayZeka" | "yapayZekaHam" | "istatistik" | "piyasa";
+
+/** Ölçülen pazarlar: maç sonucu (1/X/2), 2,5 Üst, KG Var. */
+export type PremiumIsabetPazari = "ms" | "ust25" | "kgVar";
+
+/** Rehber ayrıntısındaki isabet: pazar → kaynak → Brier (olmayan kaynak yok). */
+export type PremiumRehberIsabeti = Partial<Record<PremiumIsabetPazari, Partial<Record<PremiumIsabetKaynagi, number>>>>;
+
+export type PremiumIsabetHukmu = "AYIRT_EDILEMEZ" | "KAYNAK_DAHA_ISABETLI" | "KARSI_DAHA_ISABETLI";
+
+/**
+ * Eşleştirilmiş fark: iki kaynağın da olduğu maçlarda ortalama
+ * (Brier kaynak − Brier karşı); eksi = kaynak daha isabetli.
+ */
+export interface PremiumIsabetFarki {
+  kaynak: PremiumIsabetKaynagi;
+  karsi: PremiumIsabetKaynagi;
+  mac: number;
+  fark: number;
+  /** En az 2 maçta. */
+  standartHata?: number;
+  hukum: PremiumIsabetHukmu;
+  /** Yalnız sınırın etkisi çiftinde (yapayZeka − yapayZekaHam): sınır uygulanmış rehber sayısı. */
+  sinirlananMac?: number;
+}
+
+export interface PremiumPazarIsabeti {
+  /** Hiç bilgi taşımayan tahminin Brier'i: MS'te üçe eşit bölmek 0,667, ikili pazarda yazı-tura 0,25. */
+  taban: number;
+  /** Her kaynak kendi maç kümesinde. */
+  kaynaklar: Partial<Record<PremiumIsabetKaynagi, { mac: number; brier: number }>>;
+  /** Bütün kaynakların birlikte olduğu maçlar (KG Var'da piyasa yok). */
+  ortak: { mac: number } & Partial<Record<PremiumIsabetKaynagi, number>>;
+  farklar: PremiumIsabetFarki[];
+}
+
+/** MS güvenilirlik tablosunun bir aralığı (yüzde). */
+export interface PremiumGuvenilirlikSatiri {
+  aralik: string;
+  adet: number;
+  tahmin: number;
+  gerceklesen: number;
+}
+
+/** İstatistik modeli taramasının bir satırı: üç pazarın ortalama Brier'i. */
+export interface PremiumTaramaSatiri {
+  ms?: number;
+  ust25?: number;
+  kgVar?: number;
+  mevcut?: boolean;
+}
+
+export interface PremiumIstatistikModeliOlcumu {
+  /** Beklenen golleri (λ) saklı sonuçlanmış rehber. */
+  mac: number;
+  rho: number;
+  rhoTaramasi?: (PremiumTaramaSatiri & { rho: number })[];
+  enIyiRho?: Partial<Record<PremiumIsabetPazari, number>>;
+  olcekTaramasi?: (PremiumTaramaSatiri & { olcek: number })[];
+  enIyiOlcek?: Partial<Record<PremiumIsabetPazari, number>>;
+  golEgilimi?: {
+    beklenenEv: number;
+    gerceklesenEv: number;
+    beklenenDep: number;
+    gerceklesenDep: number;
+    beklenenToplam: number;
+    gerceklesenToplam: number;
+  };
+}
+
+export interface PremiumKalibrasyon {
+  /** 0 = bütün zamanlar. */
+  gun: number;
+  olasilikSiniri: number;
+  /** Dönemde başlamış, sonuçlanmış rehber. */
+  rehber: number;
+  /** Bunların kaçında yapay zekânın olasılığı sınıra çekilmişti. */
+  sinirlanan: number;
+  yeterliEsik: number;
+  /** MS ortak kümesi en az `yeterliEsik` maç mı. */
+  yeterli: boolean;
+  /** Ölçüm en yeni bu kadar rehberle sınırlandıysa. */
+  kesildi?: number;
+  pazarlar: Partial<Record<PremiumIsabetPazari, PremiumPazarIsabeti>>;
+  guvenilirlik: Partial<Record<PremiumIsabetKaynagi, PremiumGuvenilirlikSatiri[]>>;
+  istatistikModeli: PremiumIstatistikModeliOlcumu;
+  /** Dönemde ÜRETİLEN rehberler (sonuçlanmamışlar dâhil). */
+  uretim: { olasilikli: number; sinirlanan: number; temelli: number };
 }
