@@ -760,26 +760,37 @@ const FILTRELER: { kod: string; ad: string }[] = [
 function RehberlerSekmesi({ onSorular }: { onSorular: (macId: number) => void }) {
   const [filtre, setFiltre] = useState("YAKLASAN");
   const [sayfa, setSayfa] = useState(0);
-  const [veri, setVeri] = useState<PremiumRehberSayfasi | null>(null);
+  // Yenile ve işlem sonrası tazeleme: aynı süzgeçle yeniden yükleme.
+  const [surum, setSurum] = useState(0);
+  // Yanıt hangi süzgecin: süzgeç hızlı değişince geç gelen ESKİ yanıt yenisinin
+  // üstüne yazmasın (düğme "Sonuçlanan" derken liste "Yaklaşan" kalıyordu).
+  const [yuklenen, setYuklenen] = useState<{ anahtar: string; veri: PremiumRehberSayfasi } | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [acik, setAcik] = useState<number | null>(null);
 
-  const yukle = useCallback(
-    (f: string, s: number) =>
-      apiPremiumRehberler(f, s).then(
-        (y) => {
-          setVeri(y);
-          setHata(null);
-        },
-        (e) => setHata(hataMetni(e)),
-      ),
-    [],
-  );
+  const anahtar = `${filtre}|${sayfa}|${surum}`;
 
   useEffect(() => {
-    void yukle(filtre, sayfa);
-  }, [yukle, filtre, sayfa]);
+    let iptal = false;
+    const istenen = `${filtre}|${sayfa}|${surum}`;
+    apiPremiumRehberler(filtre, sayfa).then(
+      (y) => {
+        if (iptal) return;
+        setYuklenen({ anahtar: istenen, veri: y });
+        setHata(null);
+      },
+      (e) => {
+        if (!iptal) setHata(hataMetni(e));
+      },
+    );
+    return () => {
+      iptal = true;
+    };
+  }, [filtre, sayfa, surum]);
 
+  const veri = yuklenen?.veri ?? null;
+  // Yeni süzgecin yanıtı gelene kadar eski liste soluk (yanlış süzgeçte "güncel" görünmesin).
+  const bayat = !!yuklenen && yuklenen.anahtar !== anahtar;
   const toplamSayfa = veri ? Math.max(1, Math.ceil(veri.toplam / veri.boyut)) : 1;
 
   return (
@@ -797,16 +808,24 @@ function RehberlerSekmesi({ onSorular }: { onSorular: (macId: number) => void })
             {f.ad}
           </button>
         ))}
-        <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={() => void yukle(filtre, sayfa)}>
+        <button
+          className="btn btn-ghost btn-sm"
+          style={{ marginLeft: "auto" }}
+          onClick={() => setSurum((x) => x + 1)}
+        >
           Yenile
         </button>
       </div>
       {hata && <div className="alert alert-error">{hata}</div>}
-      <div className="card card-pad">
+      <div
+        className="card card-pad"
+        aria-busy={bayat}
+        style={{ opacity: bayat ? 0.55 : 1, transition: "opacity 0.15s" }}
+      >
         {!veri ? (
           <div className="muted">Yükleniyor…</div>
         ) : veri.satirlar.length === 0 ? (
-          <div className="muted">Bu süzgeçte rehber yok.</div>
+          <div className="muted">{bayat ? "Yükleniyor…" : "Bu süzgeçte rehber yok."}</div>
         ) : (
           <div className="table-wrap">
             <table className="data-table">
@@ -887,7 +906,7 @@ function RehberlerSekmesi({ onSorular }: { onSorular: (macId: number) => void })
         <RehberDetayi
           macId={acik}
           onKapat={() => setAcik(null)}
-          onDegisti={() => void yukle(filtre, sayfa)}
+          onDegisti={() => setSurum((x) => x + 1)}
           onSorular={onSorular}
         />
       )}
@@ -1302,35 +1321,52 @@ function TakimDosyasiDugmeleri({ m, onSec }: { m: PremiumMac; onSec: (takimId: n
 function MaclarSekmesi() {
   const [gun, setGun] = useState(() => bugunTR());
   const [ara, setAra] = useState("");
-  const [veri, setVeri] = useState<PremiumMacListesi | null>(null);
   const [simdi, setSimdi] = useState(0);
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [uret, setUret] = useState<PremiumMac | null>(null);
   const [dosya, setDosya] = useState<{ takimId: number; ad: string } | null>(null);
 
-  const yukle = useCallback(
-    (g: string, q: string) =>
-      apiPremiumMaclar(g, q).then(
-        (y) => {
-          setVeri(y);
-          setSimdi(Date.now());
-          setHata(null);
-        },
-        (e) => setHata(hataMetni(e)),
-      ),
-    [],
-  );
+  // Uygulanan arama ("Getir" / Enter / gün değişimi) ve yenileme sayacı: geç
+  // gelen ESKİ yanıt yenisinin üstüne yazmasın; üretimden sonraki tazeleme o
+  // anki gün ve aramayla yapılsın (eskiden 5 sn önceki günü geri getiriyordu).
+  const [aranan, setAranan] = useState("");
+  const [surum, setSurum] = useState(0);
+  const [yuklenen, setYuklenen] = useState<{ anahtar: string; veri: PremiumMacListesi } | null>(null);
+  const anahtar = `${gun}|${aranan}|${surum}`;
 
   useEffect(() => {
-    void yukle(gun, "");
-  }, [yukle, gun]);
+    let iptal = false;
+    const istenen = `${gun}|${aranan}|${surum}`;
+    apiPremiumMaclar(gun, aranan).then(
+      (y) => {
+        if (iptal) return;
+        setYuklenen({ anahtar: istenen, veri: y });
+        setSimdi(Date.now());
+        setHata(null);
+      },
+      (e) => {
+        if (!iptal) setHata(hataMetni(e));
+      },
+    );
+    return () => {
+      iptal = true;
+    };
+  }, [gun, aranan, surum]);
+
+  const veri = yuklenen?.veri ?? null;
+  const bayat = !!yuklenen && yuklenen.anahtar !== anahtar;
+
+  function getir() {
+    setAranan(ara.trim());
+    setSurum((x) => x + 1);
+  }
 
   async function uretBasla(m: PremiumMac, gerekce: string) {
     const y = await apiPremiumUret(m.macId, gerekce);
     setUret(null);
     setBilgi(`${y.mac}: ${y.mesaj}`);
-    setTimeout(() => void yukle(gun, ara), 5000);
+    setTimeout(() => setSurum((x) => x + 1), 5000);
   }
 
   return (
@@ -1338,7 +1374,16 @@ function MaclarSekmesi() {
       <div className="card card-pad" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
         <div className="field" style={{ margin: 0 }}>
           <label className="label">Gün</label>
-          <input className="input" type="date" value={gun} onChange={(e) => setGun(e.target.value)} />
+          <input
+            className="input"
+            type="date"
+            value={gun}
+            onChange={(e) => {
+              // Gün değişince kutudaki arama da uygulanır (liste kutuyla çelişmesin).
+              setGun(e.target.value);
+              setAranan(ara.trim());
+            }}
+          />
         </div>
         <div className="field" style={{ margin: 0, flex: 1, minWidth: 200 }}>
           <label className="label">Takım ya da lig</label>
@@ -1348,11 +1393,11 @@ function MaclarSekmesi() {
             value={ara}
             onChange={(e) => setAra(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") void yukle(gun, ara);
+              if (e.key === "Enter") getir();
             }}
           />
         </div>
-        <button className="btn btn-primary" onClick={() => void yukle(gun, ara)}>
+        <button className="btn btn-primary" onClick={getir}>
           Getir
         </button>
       </div>
@@ -1363,11 +1408,15 @@ function MaclarSekmesi() {
       </div>
       {bilgi && <div className="alert alert-success">{bilgi}</div>}
       {hata && <div className="alert alert-error">{hata}</div>}
-      <div className="card card-pad">
+      <div
+        className="card card-pad"
+        aria-busy={bayat}
+        style={{ opacity: bayat ? 0.55 : 1, transition: "opacity 0.15s" }}
+      >
         {!veri ? (
           <div className="muted">Yükleniyor…</div>
         ) : veri.maclar.length === 0 ? (
-          <div className="muted">Bu gün için maç yok.</div>
+          <div className="muted">{bayat ? "Yükleniyor…" : "Bu gün için maç yok."}</div>
         ) : (
           <div className="table-wrap">
             <table className="data-table">
