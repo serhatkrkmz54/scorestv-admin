@@ -34,7 +34,7 @@ import TeleskorOnayModal from "./TeleskorOnayModal";
 import TeleskorAyarlarClient from "./TeleskorAyarlarClient";
 import OlcumSekmesi from "./premium/OlcumSekmesi";
 import SorularSekmesi from "./premium/SorularSekmesi";
-import DosyalarSekmesi, { DosyaHazirlatModal, hazirlatMesaji } from "./premium/DosyalarSekmesi";
+import DosyalarSekmesi, { DosyaHazirlatModal, IstihbaratBolumu, hazirlatMesaji } from "./premium/DosyalarSekmesi";
 import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./premium/ortak";
 
 /**
@@ -1030,7 +1030,8 @@ function RehberDetayi({
             Kapat
           </button>
         </div>
-        <div className="card-pad" style={{ display: "grid", gap: 14 }}>
+        {/* minmax(0, 1fr): uzun hata metinli üretim tablosu pencereyi yana genişletmesin, kendi kutusunda kaysın. */}
+        <div className="card-pad" style={{ display: "grid", gap: 14, gridTemplateColumns: "minmax(0, 1fr)" }}>
           {hata && <div className="alert alert-error">{hata}</div>}
           {bilgi && <div className="alert alert-success">{bilgi}</div>}
           {!d ? (
@@ -1144,6 +1145,8 @@ function RehberDetayi({
 
               <YorumBolumu baslik="Devre arası yorumu" y={d.devreYorumu} bos="Henüz devre arası yorumu yok." />
               <YorumBolumu baslik="Maç sonu yorumu" y={d.macSonuYorumu} bos="Henüz maç sonu yorumu yok." />
+
+              <IstihbaratBolumu ist={d.istihbarat} onDegisti={() => void yukle()} />
 
               <div>
                 <div style={{ fontWeight: 600, marginBottom: 6 }}>Üretim geçmişi</div>

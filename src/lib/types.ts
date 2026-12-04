@@ -2403,6 +2403,8 @@ export interface PremiumRehberDetayi extends PremiumRehberSatiri {
   macSonuYorumu?: PremiumYorum | null;
   okuma?: PremiumOkuma | null;
   soruSayisi?: number | null;
+  /** V101: rehberin kullandığı iki takım dosyası (yoksa alan yok). */
+  istihbarat?: { ev?: PremiumIstihbaratDosyasi | null; dep?: PremiumIstihbaratDosyasi | null } | null;
 }
 
 /** V99: elle yeniden üretilen yorumun türü. */
@@ -2555,6 +2557,16 @@ export interface PremiumDosyaSatiri {
   gizliSayisi: number;
   soylentiSayisi: number;
   elenenSayisi: number;
+  /** V101: verimizle doğrulanan bulgu sayısı (eski sunucuda yok). */
+  dogrulananSayisi?: number | null;
+  /** V101: verimizle çelişen ve ekibin teyit ETMEDİĞİ bulgu sayısı. */
+  celiskiSayisi?: number | null;
+  /** V101: ekibin teyit ettiği bulgu sayısı. */
+  onaySayisi?: number | null;
+  /** V101: son doğrulamanın zamanı; hiç doğrulanmadıysa null. */
+  dogrulandi?: string | null;
+  /** V101: son doğrulama açıklanan resmî kadroyla mı yapıldı. */
+  kadroIleDogrulandi?: boolean | null;
 }
 
 export interface PremiumDosyaListesi {
@@ -2590,6 +2602,69 @@ export interface PremiumDosyaBulgusu {
   buyukluk?: number | null;
   kaynaklar?: PremiumDosyaKaynagi[] | null;
   gizli?: boolean | null;
+  /** V101: bulgunun kendi verimizle karşılaştırılması (hiç doğrulanmadıysa yok). */
+  dogrulama?: PremiumBulguDogrulamasi | null;
+  /** V101: yönetici teyidi ("TELE SKOR ekibi teyit etti"); yoksa teyitsiz. */
+  onay?: PremiumBulguOnayi | null;
+  /**
+   * V101: uygulamanın ve modelin gördüğü güven. `guven` kuralın güveni; doğrulanan
+   * bir basamak yukarı, teyitli YÜKSEK, adı eşleşmeyen oyuncuda en çok ORTA.
+   */
+  guvenEtkin?: PremiumDosyaGuven | string | null;
+  /** V101: bulgu kullanıcıya (uygulamanın son gelişmeler bölümüne) görünüyor mu. */
+  uygulamada?: boolean | null;
+}
+
+/** V101: bir bulgunun doğrulama hükmü. */
+export type PremiumDogrulamaDurumu = "DOGRULANDI" | "CELISKI" | "TEYITSIZ" | "KAPSAM_DISI";
+
+/** V101: bulgunun verimizle sınanan iddiası (oyuncu müsaitliği ya da teknik direktör). */
+export type PremiumDogrulamaIddiasi =
+  | "OYNAMAYACAK"
+  | "SUPHELI"
+  | "DONUYOR"
+  | "ILK_11"
+  | "YEDEK"
+  | "TD_AYRILDI"
+  | "TD_YENI";
+
+/** V101: bulgudaki bir oyuncunun kendi verimizle eşleşmesi ve hükmü. */
+export interface PremiumDogrulamaOyuncusu {
+  oyuncuId: number;
+  ad?: string | null;
+  durum: PremiumDogrulamaDurumu | string;
+  sebep?: string | null;
+}
+
+/** V101: bulgunun doğrulaması (`bulgular[].dogrulama`). */
+export interface PremiumBulguDogrulamasi {
+  durum: PremiumDogrulamaDurumu | string;
+  iddia?: PremiumDogrulamaIddiasi | string | null;
+  sebep?: string | null;
+  oyuncular?: PremiumDogrulamaOyuncusu[] | null;
+  /** Bulgudaki oyuncu adı takımın hiçbir listesinde bulunamadı. */
+  eslesmedi?: boolean | null;
+  /** Eşleşmeyen oyuncu adları. */
+  eslesmeyen?: string[] | null;
+  /** Resmî (açıklanan) kadroyla mı sınandı. */
+  kadro?: boolean | null;
+  zaman?: string | null;
+}
+
+/** V101: yönetici teyidi (`bulgular[].onay`). */
+export interface PremiumBulguOnayi {
+  kim?: number | null;
+  ad?: string | null;
+  zaman?: string | null;
+  gerekce?: string | null;
+}
+
+/** V101: dosyanın son doğrulamasının özeti (dosya gövdesinde `dogrulama`). */
+export interface PremiumDosyaDogrulamasi {
+  zaman?: string | null;
+  macId?: number | null;
+  kadro?: boolean | null;
+  sayilar?: Partial<Record<PremiumDogrulamaDurumu, number>> | null;
 }
 
 /** Kodla atılan bulgu ve sebebi (kaynak görülmedi, eski haber, özel hayat…). */
@@ -2618,6 +2693,23 @@ export interface PremiumDosyaDetayi {
   maliyet?: number | null;
   /** Takımın dosya defteri; yalnız tek dosya okumasında (gizleme yanıtında yok). */
   uretimler?: PremiumUretimKaydi[];
+  /** V101: son doğrulamanın özeti; hiç doğrulanmadıysa null, eski sunucuda yok. */
+  dogrulama?: PremiumDosyaDogrulamasi | null;
+}
+
+/**
+ * V101: rehber ayrıntısındaki takım dosyası (`istihbarat.ev` / `.dep`) — rehberin o
+ * maçta kullandığı dosya; bulgular kaynakları, gizleme, teyit ve doğrulamayla.
+ */
+export interface PremiumIstihbaratDosyasi {
+  id: number;
+  takimId: number;
+  takimAdi: string | null;
+  gun: string;
+  uretildi?: string | null;
+  ozet?: string | null;
+  bulgular: PremiumDosyaBulgusu[];
+  dogrulama?: PremiumDosyaDogrulamasi | null;
 }
 
 /** POST /dosyalar/uret yanıtı (202). */

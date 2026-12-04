@@ -1091,6 +1091,31 @@ export async function apiPremiumDosyaBulguGizle(
   return parse<PremiumDosyaDetayi>(res);
 }
 
+/**
+ * V101: bulguyu ekip olarak teyit eder ya da teyidi kaldırır (gerekçe en az 3).
+ * Teyitli bulgu güveni YÜKSEK, uygulamada görünür (gizli değilse); yanıt dosyanın
+ * güncel hâli (defter yok).
+ */
+export async function apiPremiumDosyaBulguOnay(
+  id: number,
+  no: number,
+  onay: boolean,
+  reason: string,
+): Promise<PremiumDosyaDetayi> {
+  const res = await fetch(`/api/teleskor/premium/dosyalar/${id}/bulgular/${no}/onay`, jsonInit("PUT", { onay, reason }));
+  return parse<PremiumDosyaDetayi>(res);
+}
+
+/**
+ * V101: dosyayı ŞİMDİ kendi verimizle yeniden doğrular. `macId` yoksa son
+ * doğrulamanın maçı (o da yoksa kadrosuz). 409: dosya hazır değil. Yanıt
+ * dosyanın güncel hâli (defter yok); doğrulama düşerse eski hâli.
+ */
+export async function apiPremiumDosyaDogrula(id: number, macId?: number | null): Promise<PremiumDosyaDetayi> {
+  const res = await fetch(`/api/teleskor/premium/dosyalar/${id}/dogrula`, jsonInit("POST", macId != null ? { macId } : {}));
+  return parse<PremiumDosyaDetayi>(res);
+}
+
 /** Öne çıkan lig listesi (spor başına ayrı). */
 export async function apiTeleskorOneCikanLigler(
   spor: string,
