@@ -5,7 +5,7 @@ import { teleskorAdmin, teleskorResponse } from "@/lib/teleskor-guard";
 
 /**
  * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99, V100, V101, katman 4, V102,
- * V104-V107).
+ * V104-V107, V109).
  *
  * Kural api-1'de (gerekçe, süre, denetim kaydı); burası yalnız yöneticiyi
  * doğrular ve İZİNLİ yöntem + yol çiftlerini geçirir. Listede olmayan her
@@ -51,6 +51,15 @@ const IZINLI: { yontem: string; kalip: RegExp }[] = [
   // V107: haftalık tahmin yarışması (sıralama, elle ödeme).
   { yontem: "GET", kalip: /^yarisma$/ },
   { yontem: "POST", kalip: /^yarisma\/ode$/ },
+  // V109: Premium anketleri (oluştur, düzenle, durum, sil, yorum sil) ve erken erişim kataloğu (salt okuma).
+  { yontem: "GET", kalip: /^anketler$/ },
+  { yontem: "POST", kalip: /^anketler$/ },
+  { yontem: "GET", kalip: new RegExp(`^anketler/${KIMLIK}$`) },
+  { yontem: "PUT", kalip: new RegExp(`^anketler/${KIMLIK}$`) },
+  { yontem: "DELETE", kalip: new RegExp(`^anketler/${KIMLIK}$`) },
+  { yontem: "POST", kalip: new RegExp(`^anketler/${KIMLIK}/durum$`) },
+  { yontem: "DELETE", kalip: new RegExp(`^anketler/${KIMLIK}/yorumlar/${KIMLIK}$`) },
+  { yontem: "GET", kalip: /^erken-erisim$/ },
 ];
 
 /** Yol başına geçirilen sorgu parametreleri (başkası atılır). */

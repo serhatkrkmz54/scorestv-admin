@@ -19,6 +19,11 @@ import type {
   PremiumBildirimTuru,
   PremiumBildirimDefteri,
   PremiumYarismaHaftasi,
+  PremiumAnket,
+  PremiumAnketListesi,
+  PremiumAnketIstegi,
+  PremiumAnketDurumu,
+  PremiumErkenErisim,
   PremiumYorumTuru,
   PremiumDosyaListesi,
   PremiumDosyaDetayi,
@@ -1134,6 +1139,55 @@ export async function apiPremiumYarismaOde(
 ): Promise<{ hafta: string; odenen: number; toplamTp: number }> {
   const res = await fetch(`/api/teleskor/premium/yarisma/ode`, jsonInit("POST", { hafta, reason }));
   return parse<{ hafta: string; odenen: number; toplamTp: number }>(res);
+}
+
+/** V109: Premium anketleri (en yeni önce, oy ve yorum sayılarıyla). */
+export async function apiPremiumAnketler(): Promise<PremiumAnketListesi> {
+  const res = await fetch(`/api/teleskor/premium/anketler`, { cache: "no-store" });
+  return parse<PremiumAnketListesi>(res);
+}
+
+/** V109: tek anket — sonuç (gizli sonuçlu ankette de) ve yorumlar. */
+export async function apiPremiumAnket(id: number): Promise<PremiumAnket> {
+  const res = await fetch(`/api/teleskor/premium/anketler/${id}`, { cache: "no-store" });
+  return parse<PremiumAnket>(res);
+}
+
+/** V109: yeni anket (taslak) ya da düzenleme (id verilirse; oy verilmiş ankette seçenekler değişmez, 409). */
+export async function apiPremiumAnketKaydet(id: number | null, istek: PremiumAnketIstegi): Promise<PremiumAnket> {
+  const res = await fetch(
+    id == null ? `/api/teleskor/premium/anketler` : `/api/teleskor/premium/anketler/${id}`,
+    jsonInit(id == null ? "POST" : "PUT", istek),
+  );
+  return parse<PremiumAnket>(res);
+}
+
+/** V109: yayımla / kapat / yeniden aç / taslağa al (gerekçe en az 3, denetime geçer). */
+export async function apiPremiumAnketDurum(
+  id: number,
+  durum: PremiumAnketDurumu,
+  reason: string,
+): Promise<PremiumAnket> {
+  const res = await fetch(`/api/teleskor/premium/anketler/${id}/durum`, jsonInit("POST", { durum, reason }));
+  return parse<PremiumAnket>(res);
+}
+
+/** V109: anketi oylarıyla siler. */
+export async function apiPremiumAnketSil(id: number, reason: string): Promise<void> {
+  const res = await fetch(`/api/teleskor/premium/anketler/${id}`, jsonInit("DELETE", { reason }));
+  await parse<unknown>(res);
+}
+
+/** V109: bir üyenin anket yorumunu siler (oy kalır). */
+export async function apiPremiumAnketYorumSil(id: number, userId: number, reason: string): Promise<void> {
+  const res = await fetch(`/api/teleskor/premium/anketler/${id}/yorumlar/${userId}`, jsonInit("DELETE", { reason }));
+  await parse<unknown>(res);
+}
+
+/** Erken erişim kataloğu ve listedekiler (yazma Uygulama Ayarları ucundan). */
+export async function apiPremiumErkenErisim(): Promise<PremiumErkenErisim> {
+  const res = await fetch(`/api/teleskor/premium/erken-erisim`, { cache: "no-store" });
+  return parse<PremiumErkenErisim>(res);
 }
 
 /** V99: devre arası ya da maç sonu yorumunu elle yeniden üretir (202, kuyrukta). */

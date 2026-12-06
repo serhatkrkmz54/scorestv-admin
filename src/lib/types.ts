@@ -3014,3 +3014,70 @@ export interface PremiumKalibrasyon {
   /** Dönemde ÜRETİLEN rehberler (sonuçlanmamışlar dâhil). */
   uretim: { olasilikli: number; sinirlanan: number; temelli: number };
 }
+
+/** V109: Premium anketi (panel görünümü; kullanıcı ucu `benim` ekler). */
+export interface PremiumAnketSecenegi {
+  id: number;
+  metin: string;
+}
+
+export interface PremiumAnketSonucu {
+  oyVeren: number;
+  secenekler: { id: number; sayi: number; yuzde: number }[];
+}
+
+export interface PremiumAnketYorumu {
+  userId: number;
+  yazar: { kullaniciAdi?: string; gorunenAd?: string; avatar?: string };
+  secimler: number[];
+  yorum: string;
+  zaman: string;
+}
+
+export type PremiumAnketDurumu = "TASLAK" | "YAYINDA" | "KAPALI";
+
+export interface PremiumAnket {
+  id: number;
+  soru: string;
+  aciklama?: string;
+  secenekler: PremiumAnketSecenegi[];
+  coklu: boolean;
+  enCok?: number;
+  yorumAcik: boolean;
+  sonucGorunur: boolean;
+  /** Yayında VE bitişi gelmemiş. */
+  acik: boolean;
+  bitis?: string;
+  yayin?: string;
+  durum: PremiumAnketDurumu | string;
+  kapanis?: string;
+  olusturma?: string;
+  oyVeren?: number;
+  yorumSayisi?: number;
+  sonuc?: PremiumAnketSonucu;
+  yorumlar?: PremiumAnketYorumu[];
+}
+
+export interface PremiumAnketListesi {
+  acik: boolean;
+  anketler: PremiumAnket[];
+}
+
+export interface PremiumAnketIstegi {
+  soru: string;
+  aciklama?: string;
+  secenekler: string[];
+  coklu: boolean;
+  enCok?: number | null;
+  yorumAcik: boolean;
+  sonucGorunur: boolean;
+  /** Türkiye saati "2026-12-20T23:59" ya da boş (elle kapatılana kadar). */
+  bitis?: string | null;
+  reason: string;
+}
+
+/** Erken erişim kataloğu (api-1 `GET /admin/premium/erken-erisim`). */
+export interface PremiumErkenErisim {
+  anahtar: string;
+  katalog: { kod: string; ad: string; aciklama: string; acik: boolean }[];
+}

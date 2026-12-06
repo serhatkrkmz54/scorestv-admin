@@ -45,6 +45,8 @@ import KuponYorumlariSekmesi from "./premium/KuponYorumlariSekmesi";
 import YorumDefteriSekmesi, { type YorumDefteriAyari } from "./premium/YorumDefteriSekmesi";
 import BildirimlerSekmesi from "./premium/BildirimlerSekmesi";
 import YarismaSekmesi from "./premium/YarismaSekmesi";
+import AnketlerSekmesi from "./premium/AnketlerSekmesi";
+import ErkenErisimSekmesi from "./premium/ErkenErisimSekmesi";
 import DosyalarSekmesi, { DosyaHazirlatModal, IstihbaratBolumu, hazirlatMesaji } from "./premium/DosyalarSekmesi";
 import KalibrasyonSekmesi, { OlasilikSiniriNotu, RehberIsabetTablosu } from "./premium/KalibrasyonSekmesi";
 import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./premium/ortak";
@@ -63,7 +65,8 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./pre
  * Kupon yorumları (V102 "Kuponumu yorumla": ayaklar, toplam, yorum, silme) ·
  * Koç yorumları (V104) ve Karşılaştırma yorumları (V106): ortak defter, silme ·
  * Bildirimler (V105 favori takım bildirimleri, salt okuma) · Haftalık yarışma
- * (V107: sıralama, kazananlar, elle ödeme) · Maç seç (herhangi bir maç için elle üretim; V100 iki takımın dosyası) ·
+ * (V107: sıralama, kazananlar, elle ödeme) · Anketler (V109: yaz, yayımla, kapat, sonuç, yorumlar) · Erken
+ * erişim (yalnız Premium'a açık özellikler) · Maç seç (herhangi bir maç için elle üretim; V100 iki takımın dosyası) ·
  * Ayarlar (Uygulama Ayarları'nın Premium grubu).
  * Kural api-1'de; her yazma gerekçe ister ve denetime geçer.
  */
@@ -81,6 +84,8 @@ type Sekme =
   | "karsilastirma"
   | "bildirimler"
   | "yarisma"
+  | "anketler"
+  | "erken"
   | "maclar"
   | "ayarlar";
 
@@ -97,6 +102,8 @@ const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "karsilastirma", ad: "Karşılaştırma yorumları" },
   { kod: "bildirimler", ad: "Bildirimler" },
   { kod: "yarisma", ad: "Haftalık yarışma" },
+  { kod: "anketler", ad: "Anketler" },
+  { kod: "erken", ad: "Erken erişim" },
   { kod: "maclar", ad: "Maç seç / üret" },
   { kod: "ayarlar", ad: "Ayarlar" },
 ];
@@ -224,7 +231,7 @@ export default function TeleskorPremiumClient() {
           <div className="muted" style={{ fontSize: 13 }}>
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
             takım dosyaları, maliyet, tutma karnesi, okunma ölçümü, &quot;Bu maça sor&quot; soruları ve &quot;Kuponumu
-            yorumla&quot;, koç ve karşılaştırma yorumları, favori takım bildirimleri ve haftalık tahmin yarışması. Her
+            yorumla&quot;, koç ve karşılaştırma yorumları, favori takım bildirimleri, haftalık tahmin yarışması, anketler ve erken erişim. Her
             değişiklik gerekçe
             ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
             dosyasında.
@@ -257,6 +264,8 @@ export default function TeleskorPremiumClient() {
       {sekme === "karsilastirma" && <YorumDefteriSekmesi ayar={KARSILASTIRMA_DEFTERI} />}
       {sekme === "bildirimler" && <BildirimlerSekmesi />}
       {sekme === "yarisma" && <YarismaSekmesi />}
+      {sekme === "anketler" && <AnketlerSekmesi />}
+      {sekme === "erken" && <ErkenErisimSekmesi />}
       {sekme === "maclar" && <MaclarSekmesi />}
       {sekme === "ayarlar" && (
         <div style={{ display: "grid", gap: 12 }}>
