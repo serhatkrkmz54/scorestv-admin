@@ -14,6 +14,10 @@ import {
   apiPremiumMaclar,
   apiPremiumYorumUret,
   apiTeleskorUsers,
+  apiPremiumKocYorumlari,
+  apiPremiumKocYorumuSil,
+  apiPremiumKarsilastirmaYorumlari,
+  apiPremiumKarsilastirmaYorumuSil,
 } from "@/lib/api-client";
 import type {
   PremiumKarneDonemi,
@@ -29,6 +33,8 @@ import type {
   PremiumYorum,
   PremiumYorumTuru,
   TeleskorUserSummary,
+  PremiumKocYorumu,
+  PremiumKarsilastirmaYorumu,
 } from "@/lib/types";
 import TeleskorOnayModal from "./TeleskorOnayModal";
 import { useEscIleKapat } from "@/lib/esc-kapat";
@@ -36,6 +42,9 @@ import TeleskorAyarlarClient from "./TeleskorAyarlarClient";
 import OlcumSekmesi from "./premium/OlcumSekmesi";
 import SorularSekmesi from "./premium/SorularSekmesi";
 import KuponYorumlariSekmesi from "./premium/KuponYorumlariSekmesi";
+import YorumDefteriSekmesi, { type YorumDefteriAyari } from "./premium/YorumDefteriSekmesi";
+import BildirimlerSekmesi from "./premium/BildirimlerSekmesi";
+import YarismaSekmesi from "./premium/YarismaSekmesi";
 import DosyalarSekmesi, { DosyaHazirlatModal, IstihbaratBolumu, hazirlatMesaji } from "./premium/DosyalarSekmesi";
 import KalibrasyonSekmesi, { OlasilikSiniriNotu, RehberIsabetTablosu } from "./premium/KalibrasyonSekmesi";
 import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./premium/ortak";
@@ -52,7 +61,9 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./pre
  * yorumu) · Takım dosyaları (V100 istihbarat: bulgular, kaynaklar, kodla
  * atılanlar, bulgu gizleme, elle hazırlatma) · Sorular (V99 "Bu maça sor") ·
  * Kupon yorumları (V102 "Kuponumu yorumla": ayaklar, toplam, yorum, silme) ·
- * Maç seç (herhangi bir maç için elle üretim; V100 iki takımın dosyası) ·
+ * Koç yorumları (V104) ve Karşılaştırma yorumları (V106): ortak defter, silme ·
+ * Bildirimler (V105 favori takım bildirimleri, salt okuma) · Haftalık yarışma
+ * (V107: sıralama, kazananlar, elle ödeme) · Maç seç (herhangi bir maç için elle üretim; V100 iki takımın dosyası) ·
  * Ayarlar (Uygulama Ayarları'nın Premium grubu).
  * Kural api-1'de; her yazma gerekçe ister ve denetime geçer.
  */
@@ -66,6 +77,10 @@ type Sekme =
   | "dosyalar"
   | "sorular"
   | "kuponlar"
+  | "koc"
+  | "karsilastirma"
+  | "bildirimler"
+  | "yarisma"
   | "maclar"
   | "ayarlar";
 
@@ -78,9 +93,58 @@ const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "dosyalar", ad: "Takım dosyaları" },
   { kod: "sorular", ad: "Sorular" },
   { kod: "kuponlar", ad: "Kupon yorumları" },
+  { kod: "koc", ad: "Koç yorumları" },
+  { kod: "karsilastirma", ad: "Karşılaştırma yorumları" },
+  { kod: "bildirimler", ad: "Bildirimler" },
+  { kod: "yarisma", ad: "Haftalık yarışma" },
   { kod: "maclar", ad: "Maç seç / üret" },
   { kod: "ayarlar", ad: "Ayarlar" },
 ];
+
+/** V104: tahmin koçu yorumları — dönem ve yorum anındaki karne özeti. */
+const KOC_DEFTERI: YorumDefteriAyari<PremiumKocYorumu> = {
+  baslik: "Koç yorumları",
+  surum: "V104",
+  ayarBasligi: "Tahmin karnem ve koç",
+  ayarlar: ["premium_karne_acik", "premium_koc_acik", "premium_koc_gunluk", "premium_koc_gunluk_tavan"],
+  aciklama:
+    "Kullanıcının kendi tahmin karnesine yapay zekâ koçunun yorumu. Karne sayıları yorum istendiği anda kodla " +
+    "hesaplanır ve modele kimliksiz gider; hata alan yorumun hakkı kullanıcıya geri verilir.",
+  getir: apiPremiumKocYorumlari,
+  sil: apiPremiumKocYorumuSil,
+  konu: (y) => {
+    const o = y.ozet ?? {};
+    const donem = y.gun ? `son ${y.gun} gün` : "tüm zamanlar";
+    const isabet = typeof o.isabet === "number" ? `, %${o.isabet.toLocaleString("tr-TR")}` : "";
+    return (
+      <span className="muted">
+        {donem} · {o.ayak ?? 0} sonuçlanan ayak{isabet}
+      </span>
+    );
+  },
+  tanim: (y) => (y.gun ? `son ${y.gun} günün karnesi` : "tüm zamanların karnesi"),
+  bos: "Henüz koç yorumu yok.",
+};
+
+/** V106: oyuncu karşılaştırması yorumları — sıralı ikili. */
+const KARSILASTIRMA_DEFTERI: YorumDefteriAyari<PremiumKarsilastirmaYorumu> = {
+  baslik: "Karşılaştırma yorumları",
+  surum: "V106",
+  ayarBasligi: "Oyuncu karşılaştırması yorumu",
+  ayarlar: ["premium_karsilastirma_acik", "premium_karsilastirma_gunluk", "premium_karsilastirma_gunluk_tavan"],
+  aciklama:
+    "Oyuncu karşılaştırma ekranındaki yapay zekâ yorumu. Veri istek anında motordan okunur, modele kimliksiz ve " +
+    "görselsiz gider; hata alan yorumun hakkı kullanıcıya geri verilir.",
+  getir: apiPremiumKarsilastirmaYorumlari,
+  sil: apiPremiumKarsilastirmaYorumuSil,
+  konu: (y) => (
+    <span>
+      {y.aAd ?? `#${y.a}`} <span className="muted">-</span> {y.bAd ?? `#${y.b}`}
+    </span>
+  ),
+  tanim: (y) => `${y.aAd ?? y.a} - ${y.bAd ?? y.b}`,
+  bos: "Henüz karşılaştırma yorumu yok.",
+};
 
 function saat(iso: string): string {
   const d = new Date(iso);
@@ -160,7 +224,8 @@ export default function TeleskorPremiumClient() {
           <div className="muted" style={{ fontSize: 13 }}>
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
             takım dosyaları, maliyet, tutma karnesi, okunma ölçümü, &quot;Bu maça sor&quot; soruları ve &quot;Kuponumu
-            yorumla&quot; yorumları. Her değişiklik gerekçe
+            yorumla&quot;, koç ve karşılaştırma yorumları, favori takım bildirimleri ve haftalık tahmin yarışması. Her
+            değişiklik gerekçe
             ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
             dosyasında.
           </div>
@@ -188,6 +253,10 @@ export default function TeleskorPremiumClient() {
       {sekme === "dosyalar" && <DosyalarSekmesi ayarlaraGec={() => setSekme("ayarlar")} />}
       {sekme === "sorular" && <SorularSekmesi key={soruMacId ?? "tum"} baslangicMacId={soruMacId} />}
       {sekme === "kuponlar" && <KuponYorumlariSekmesi />}
+      {sekme === "koc" && <YorumDefteriSekmesi ayar={KOC_DEFTERI} />}
+      {sekme === "karsilastirma" && <YorumDefteriSekmesi ayar={KARSILASTIRMA_DEFTERI} />}
+      {sekme === "bildirimler" && <BildirimlerSekmesi />}
+      {sekme === "yarisma" && <YarismaSekmesi />}
       {sekme === "maclar" && <MaclarSekmesi />}
       {sekme === "ayarlar" && (
         <div style={{ display: "grid", gap: 12 }}>

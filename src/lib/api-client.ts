@@ -13,6 +13,12 @@ import type {
   PremiumOlcum,
   PremiumSoruSayfasi,
   PremiumKuponYorumSayfasi,
+  PremiumYorumDefteri,
+  PremiumKocYorumu,
+  PremiumKarsilastirmaYorumu,
+  PremiumBildirimTuru,
+  PremiumBildirimDefteri,
+  PremiumYarismaHaftasi,
   PremiumYorumTuru,
   PremiumDosyaListesi,
   PremiumDosyaDetayi,
@@ -1069,6 +1075,65 @@ export async function apiPremiumKuponYorumlari(sayfa: number, boyut = 50): Promi
 export async function apiPremiumKuponYorumuSil(id: number, reason: string): Promise<void> {
   const res = await fetch(`/api/teleskor/premium/kupon-yorumlari/${id}`, jsonInit("DELETE", { reason }));
   await parse<unknown>(res);
+}
+
+/** V104: tahmin koçu yorumları (en yeni önce, sayfalı). */
+export async function apiPremiumKocYorumlari(sayfa: number, boyut = 50): Promise<PremiumYorumDefteri<PremiumKocYorumu>> {
+  const p = new URLSearchParams({ sayfa: String(sayfa), boyut: String(boyut) });
+  const res = await fetch(`/api/teleskor/premium/koc-yorumlari?${p}`, { cache: "no-store" });
+  return parse<PremiumYorumDefteri<PremiumKocYorumu>>(res);
+}
+
+/** V104: koç yorumunu siler (204; gerekçe en az 3, denetime geçer — yorum metni yazılmaz). */
+export async function apiPremiumKocYorumuSil(id: number, reason: string): Promise<void> {
+  const res = await fetch(`/api/teleskor/premium/koc-yorumlari/${id}`, jsonInit("DELETE", { reason }));
+  await parse<unknown>(res);
+}
+
+/** V106: oyuncu karşılaştırması yorumları (en yeni önce, sayfalı). */
+export async function apiPremiumKarsilastirmaYorumlari(
+  sayfa: number,
+  boyut = 50,
+): Promise<PremiumYorumDefteri<PremiumKarsilastirmaYorumu>> {
+  const p = new URLSearchParams({ sayfa: String(sayfa), boyut: String(boyut) });
+  const res = await fetch(`/api/teleskor/premium/karsilastirma-yorumlari?${p}`, { cache: "no-store" });
+  return parse<PremiumYorumDefteri<PremiumKarsilastirmaYorumu>>(res);
+}
+
+/** V106: karşılaştırma yorumunu siler (204; gerekçe en az 3, denetime geçer). */
+export async function apiPremiumKarsilastirmaYorumuSil(id: number, reason: string): Promise<void> {
+  const res = await fetch(`/api/teleskor/premium/karsilastirma-yorumlari/${id}`, jsonInit("DELETE", { reason }));
+  await parse<unknown>(res);
+}
+
+/** V105: favori takım bildirimleri — sayaçlar, panel durumu ve gönderilenler (tur boşsa hepsi). */
+export async function apiPremiumBildirimler(
+  tur: PremiumBildirimTuru | null,
+  sayfa: number,
+  boyut = 50,
+): Promise<PremiumBildirimDefteri> {
+  const p = new URLSearchParams({ sayfa: String(sayfa), boyut: String(boyut) });
+  if (tur) p.set("tur", tur);
+  const res = await fetch(`/api/teleskor/premium/bildirimler?${p}`, { cache: "no-store" });
+  return parse<PremiumBildirimDefteri>(res);
+}
+
+/** V107: haftalık yarışmanın bir haftası (hafta = o haftanın herhangi bir günü, YYYY-MM-DD; boşsa bu hafta). */
+export async function apiPremiumYarisma(hafta: string | null): Promise<PremiumYarismaHaftasi> {
+  const p = new URLSearchParams();
+  if (hafta) p.set("hafta", hafta);
+  const q = p.toString() ? `?${p}` : "";
+  const res = await fetch(`/api/teleskor/premium/yarisma${q}`, { cache: "no-store" });
+  return parse<PremiumYarismaHaftasi>(res);
+}
+
+/** V107: biten haftanın ödenmemiş ödüllerini öder (tekrar ödemez; gerekçe en az 3, denetime geçer). */
+export async function apiPremiumYarismaOde(
+  hafta: string,
+  reason: string,
+): Promise<{ hafta: string; odenen: number; toplamTp: number }> {
+  const res = await fetch(`/api/teleskor/premium/yarisma/ode`, jsonInit("POST", { hafta, reason }));
+  return parse<{ hafta: string; odenen: number; toplamTp: number }>(res);
 }
 
 /** V99: devre arası ya da maç sonu yorumunu elle yeniden üretir (202, kuyrukta). */

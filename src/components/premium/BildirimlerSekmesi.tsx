@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { apiPremiumBildirimler } from "@/lib/api-client";
+import type { PremiumBildirimDefteri, PremiumBildirimTuru } from "@/lib/types";
+import TeleskorAyarlarClient from "../TeleskorAyarlarClient";
+import { Kutu, okumaHatasi, sayi, tarih } from "./ortak";
+
+/**
+ * FAVORİ TAKIM BİLDİRİMLERİ DEFTERİ (api-1 V105, `GET /admin/premium/bildirimler`; salt okuma).
+ *
+ * <p>Tepede özelliğin panel ayarları; sayaçlar (kaydolan hesap ve tür tür
+ * açık olanlar, son 24 saat ve 30 gün tür tür gönderilen), altında gönderilen
+ * bildirimler en yeni önce, türe göre süzülür. Bildirim YALNIZ uygulamanın
+ * 1.0.106+ sürümünün kaydettirdiği hesaba gider.
+ */
+const BOYUT = 50;
+
+const TUR_ADI: Record<PremiumBildirimTuru, string> = {
+  REHBER: "Rehber hazır",
+  KADRO: "Kilit oyuncu ilk 11'de yok",
+  OLASILIK: "Kazanma olasılığı değişti",
+};
+
+const TURLER: PremiumBildirimTuru[] = ["REHBER", "KADRO", "OLASILIK"];
+
+const AYARLAR = [
+  "premium_bildirim_acik",
+  "premium_bildirim_rehber",
+  "premium_bildirim_kadro",
+  "premium_bildirim_olasilik",
+  "premium_bildirim_olasilik_esik",
+  "premium_bildirim_olasilik_mac",
+];
+
+export default function BildirimlerSekmesi() {
+  const [tur, setTur] = useState<PremiumBildirimTuru | null>(null);
+  const [sayfa, setSayfa] = useState(0);
+  const [surum, setSurum] = useState(0);
+  const [veri, setVeri] = useState<{ anahtar: string; d: PremiumBildirimDefteri } | null>(null);
+  const [hata, setHata] = useState<string | null>(null);
+
+  const anahtar = `${tur}|${sayfa}|${surum}`;
+
+  useEffect(() => {
+    let iptal = false;
+    const istenen = `${tur}|${sayfa}|${surum}`;
+    apiPremiumBildirimler(tur, sayfa, BOYUT).then(
+      (d) => {
+        if (iptal) return;
+        setVeri({ anahtar: istenen, d });
+        setHata(null);
+      },
+      (e) => {
+        if (!iptal) setHata(okumaHatasi(e, "Favori takım bildirimleri", "V105"));
+      },
+    );
+    return () => {
+      iptal = true;
+    };
+  }, [tur, sayfa, surum]);
+
+  const d = veri?.d ?? null;
+  const bayat = !!veri && veri.anahtar !== anahtar;
+
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <TeleskorAyarlarClient anahtarlar={AYARLAR} baslik="Favori takım bildirimleri" />
+      {hata && <div className="alert alert-error">{hata}</div>}
+      {d && (
+        <div className="stat-grid">
+          <Kutu
+            baslik="Kayıtlı hesap"
+            deger={sayi(d.kayitli.toplam)}
+            ipucu={`rehber ${sayi(d.kayitli.rehber)} · kadro ${sayi(d.kayitli.kadro)} · olasılık ${sayi(d.kayitli.olasilik)} açık`}
+          />
+          {TURLER.map((t) => (
+            <Kutu
+              key={t}
+              baslik={TUR_ADI[t]}
+              deger={sayi(d.son24Saat[t] ?? 0)}
+              ipucu={`son 24 saat · 30 günde ${sayi(d.son30Gun[t] ?? 0)}`}
+            />
+          ))}
+        </div>
+      )}
+      {d && !d.durum.acik && (
+        <div className="alert alert-warning">Özellik panelde kapalı: bildirim gönderilmiyor.</div>
+      )}
+
+      <div className="card card-pad" style={{ opacity: bayat ? 0.55 : 1, transition: "opacity 0.15s" }}>
+        <div className="spread" style={{ marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
+          <div className="card-title" style={{ margin: 0 }}>
+            Gönderilen bildirimler
+          </div>
+          <div style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+            {([null, ...TURLER] as (PremiumBildirimTuru | null)[]).map((t) => (
+              <button
+                key={t ?? "hepsi"}
+                className={`btn btn-sm ${tur === t ? "btn-primary" : "btn-ghost"}`}
+                aria-pressed={tur === t}
+                onClick={() => {
+                  setTur(t);
+                  setSayfa(0);
+                }}
+              >
+                {t ? TUR_ADI[t] : "Hepsi"}
+              </button>
+            ))}
+            <button className="btn btn-ghost btn-sm" onClick={() => setSurum((x) => x + 1)}>
+              Yenile
+            </button>
+          </div>
+        </div>
+        {!d ? (
+          !hata && <div className="muted">Yükleniyor…</div>
+        ) : d.bildirimler.length === 0 ? (
+          <div className="muted">Bu süzgeçte gönderilmiş bildirim yok.</div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Zaman</th>
+                  <th>Tür</th>
+                  <th>Üye</th>
+                  <th>Bildirim</th>
+                  <th>Maç</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.bildirimler.map((b, i) => (
+                  <tr key={b.id ?? i}>
+                    <td style={{ whiteSpace: "nowrap" }}>{tarih(b.zaman)}</td>
+                    <td>{TUR_ADI[b.tur as PremiumBildirimTuru] ?? b.tur}</td>
+                    <td>
+                      {b.kullaniciAdi ? `@${b.kullaniciAdi}` : "silinmiş hesap"}
+                      {b.userId != null && <div className="cell-sub">#{b.userId}</div>}
+                    </td>
+                    <td>
+                      {b.baslik}
+                      {b.metin && <div className="cell-sub">{b.metin}</div>}
+                    </td>
+                    <td>
+                      #{b.macId}
+                      {b.takimId ? <div className="cell-sub">takım #{b.takimId}</div> : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {d && (sayfa > 0 || d.bildirimler.length === BOYUT) && (
+          <div className="spread" style={{ marginTop: 12 }}>
+            <button className="btn btn-ghost btn-sm" disabled={sayfa === 0} onClick={() => setSayfa(sayfa - 1)}>
+              Önceki
+            </button>
+            <span className="muted">Sayfa {sayfa + 1}</span>
+            <button
+              className="btn btn-ghost btn-sm"
+              disabled={d.bildirimler.length < BOYUT}
+              onClick={() => setSayfa(sayfa + 1)}
+            >
+              Sonraki
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

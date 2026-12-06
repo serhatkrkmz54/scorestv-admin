@@ -2589,6 +2589,102 @@ export interface PremiumKuponYorumu {
   cevaplandi?: string | null;
 }
 
+/** V104 koç / V106 karşılaştırma yorumlarının ortak alanları (panel defteri). */
+export interface PremiumYorumOrtak {
+  id: number;
+  userId: number;
+  kullaniciAdi?: string | null;
+  yorum?: string | null;
+  durum: "BEKLIYOR" | "ISLENIYOR" | "CEVAPLANDI" | "HATA" | string;
+  hata?: string | null;
+  maliyet?: number | null;
+  zaman?: string | null;
+  cevaplandi?: string | null;
+}
+
+export interface PremiumYorumDefteri<T> {
+  toplam: number;
+  sayfa?: number;
+  boyut?: number;
+  satirlar: T[];
+}
+
+/** V104: tahmin koçu yorumu; `ozet` yorum anındaki karnenin özeti, `gun` dönem (0 = tümü). */
+export interface PremiumKocYorumu extends PremiumYorumOrtak {
+  gun?: number | null;
+  ozet?: {
+    /** sonuçlanan ayak */
+    ayak?: number;
+    tuttu?: number;
+    tutmadi?: number;
+    kararsiz?: number;
+    bekleyen?: number;
+    isabet?: number | null;
+    [k: string]: unknown;
+  } | null;
+}
+
+/** V106: oyuncu karşılaştırması yorumu (sıralı ikili). */
+export interface PremiumKarsilastirmaYorumu extends PremiumYorumOrtak {
+  a: number;
+  b: number;
+  aAd?: string | null;
+  bAd?: string | null;
+}
+
+export type PremiumBildirimTuru = "REHBER" | "KADRO" | "OLASILIK";
+
+/** V105: favori takım bildirimleri defteri. */
+export interface PremiumBildirimDefteri {
+  durum: {
+    acik: boolean;
+    rehber: boolean;
+    kadro: boolean;
+    olasilik: boolean;
+    esik: number;
+    macBasina: number;
+  };
+  kayitli: { toplam: number; rehber: number; kadro: number; olasilik: number };
+  son24Saat: Record<PremiumBildirimTuru, number>;
+  son30Gun: Record<PremiumBildirimTuru, number>;
+  sayfa: number;
+  boyut: number;
+  bildirimler: {
+    tur: PremiumBildirimTuru | string;
+    macId: number;
+    takimId?: number | null;
+    baslik: string;
+    metin?: string | null;
+    zaman?: string | null;
+    id?: number;
+    userId?: number;
+    kullaniciAdi?: string | null;
+  }[];
+}
+
+/** V107: yarışma satırı (sıralama ya da ödenen). Panelde kapalı profil de tam künyeyle gelir. */
+export interface PremiumYarismaSatiri {
+  sira?: number;
+  yazar: { kullaniciAdi?: string; gorunenAd?: string; avatar?: string; onayli?: boolean };
+  puan: number;
+  tuttu: number;
+  sonuclanan: number;
+  isabet?: number;
+  odul?: number;
+  tp?: number;
+}
+
+export interface PremiumYarismaHaftasi {
+  hafta: { bas: string; bit: string };
+  durum: "SURUYOR" | "BITTI" | "ODENDI" | string;
+  oduller: number[];
+  enAz: number;
+  puanlama: { ayak: number; skor: number };
+  siralama: PremiumYarismaSatiri[];
+  kazananlar?: PremiumYarismaSatiri[];
+  acik: boolean;
+}
+
 export interface PremiumKuponYorumSayfasi {
   toplam: number;
   sayfa?: number;

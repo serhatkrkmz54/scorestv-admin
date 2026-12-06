@@ -4,7 +4,8 @@ import { teleskorJson } from "@/lib/teleskor";
 import { teleskorAdmin, teleskorResponse } from "@/lib/teleskor-guard";
 
 /**
- * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99, V100, V101, katman 4, V102).
+ * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99, V100, V101, katman 4, V102,
+ * V104-V107).
  *
  * Kural api-1'de (gerekçe, süre, denetim kaydı); burası yalnız yöneticiyi
  * doğrular ve İZİNLİ yöntem + yol çiftlerini geçirir. Listede olmayan her
@@ -40,6 +41,16 @@ const IZINLI: { yontem: string; kalip: RegExp }[] = [
   // V102: "Kuponumu yorumla" defteri (liste, gerekçeli silme).
   { yontem: "GET", kalip: /^kupon-yorumlari$/ },
   { yontem: "DELETE", kalip: new RegExp(`^kupon-yorumlari/${KIMLIK}$`) },
+  // V104: tahmin koçu yorumları; V106: oyuncu karşılaştırması yorumları (liste, gerekçeli silme).
+  { yontem: "GET", kalip: /^koc-yorumlari$/ },
+  { yontem: "DELETE", kalip: new RegExp(`^koc-yorumlari/${KIMLIK}$`) },
+  { yontem: "GET", kalip: /^karsilastirma-yorumlari$/ },
+  { yontem: "DELETE", kalip: new RegExp(`^karsilastirma-yorumlari/${KIMLIK}$`) },
+  // V105: favori takım bildirimleri defteri (salt okuma).
+  { yontem: "GET", kalip: /^bildirimler$/ },
+  // V107: haftalık tahmin yarışması (sıralama, elle ödeme).
+  { yontem: "GET", kalip: /^yarisma$/ },
+  { yontem: "POST", kalip: /^yarisma\/ode$/ },
 ];
 
 /** Yol başına geçirilen sorgu parametreleri (başkası atılır). */
@@ -51,6 +62,10 @@ const SORGU: Record<string, string[]> = {
   dosyalar: ["gun", "q", "durum", "limit"],
   kalibrasyon: ["gun"],
   "kupon-yorumlari": ["sayfa", "boyut"],
+  "koc-yorumlari": ["sayfa", "boyut"],
+  "karsilastirma-yorumlari": ["sayfa", "boyut"],
+  bildirimler: ["tur", "sayfa", "boyut"],
+  yarisma: ["hafta"],
 };
 
 type Baglam = { params: Promise<{ yol: string[] }> };
