@@ -4,6 +4,9 @@
 // gider (backend'e ASLA doğrudan değil). Çerezler otomatik iletilir.
 
 import type {
+  PremiumOdemeBildirimi,
+  PremiumSatinAlmaSayfasi,
+  PremiumSatinAlmaYenileSonucu,
   PremiumOzet,
   PremiumUye,
   PremiumUyelikIstegi,
@@ -2212,4 +2215,42 @@ export async function apiOyuncuBiyografiYaz(oyuncuId: number, metin: string, ger
 export async function apiOyuncuBiyografiKaldir(oyuncuId: number): Promise<OyuncuBiyografiDurumu> {
   const res = await fetch(`${OD}/${oyuncuId}/biyografi`, { method: "DELETE" });
   return parse<OyuncuBiyografiDurumu>(res);
+}
+
+// ---------------------------------------------------------------- V113 mağaza ödemesi
+
+/** V113: mağaza abonelikleri + sayaçlar + yapılandırma durumu. */
+export async function apiPremiumSatinAlmalar(q: {
+  durum?: string;
+  platform?: string;
+  q?: string;
+  sayfa?: number;
+  boyut?: number;
+}): Promise<PremiumSatinAlmaSayfasi> {
+  const p = new URLSearchParams();
+  if (q.durum) p.set("durum", q.durum);
+  if (q.platform) p.set("platform", q.platform);
+  if (q.q) p.set("q", q.q);
+  p.set("sayfa", String(q.sayfa ?? 0));
+  p.set("boyut", String(q.boyut ?? 50));
+  const res = await fetch(`/api/teleskor/premium/satin-almalar?${p}`, { cache: "no-store" });
+  return parse<PremiumSatinAlmaSayfasi>(res);
+}
+
+/** V113: mağaza bildirimleri defteri (en yeni önce). */
+export async function apiPremiumOdemeBildirimleri(adet = 100): Promise<PremiumOdemeBildirimi[]> {
+  const res = await fetch(`/api/teleskor/premium/satin-almalar/bildirimler?adet=${adet}`, { cache: "no-store" });
+  return parse<PremiumOdemeBildirimi[]>(res);
+}
+
+/** V113: aboneliği mağazaya yeniden sor (gerekçe en az 3, denetime geçer). */
+export async function apiPremiumSatinAlmaYenile(id: number, reason: string): Promise<PremiumSatinAlmaYenileSonucu> {
+  const res = await fetch(`/api/teleskor/premium/satin-almalar/${id}/yenile`, jsonInit("POST", { reason }));
+  return parse<PremiumSatinAlmaYenileSonucu>(res);
+}
+
+/** V113: Apple'dan bu sunucunun bildirim adresine TEST bildirimi iste. */
+export async function apiPremiumAppleTest(sandbox: boolean, reason: string): Promise<{ istendi: boolean; ortam: string }> {
+  const res = await fetch(`/api/teleskor/premium/satin-almalar/apple-test`, jsonInit("POST", { sandbox, reason }));
+  return parse<{ istendi: boolean; ortam: string }>(res);
 }

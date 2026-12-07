@@ -42,6 +42,7 @@ import TeleskorAyarlarClient from "./TeleskorAyarlarClient";
 import OlcumSekmesi from "./premium/OlcumSekmesi";
 import SorularSekmesi from "./premium/SorularSekmesi";
 import KuponYorumlariSekmesi from "./premium/KuponYorumlariSekmesi";
+import SatinAlmalarSekmesi from "./premium/SatinAlmalarSekmesi";
 import YorumDefteriSekmesi, { type YorumDefteriAyari } from "./premium/YorumDefteriSekmesi";
 import BildirimlerSekmesi from "./premium/BildirimlerSekmesi";
 import YarismaSekmesi from "./premium/YarismaSekmesi";
@@ -59,6 +60,7 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./pre
  * Sekmeler: Özet (durum, maliyet, karne) · Ölçüm (V99: huni, lig başına
  * maliyet / okunma, okunmayan rehberler) · Kalibrasyon (katman 4: olasılıkların
  * isabeti, Brier; olasılık sınırının etkisi) · Üyeler (ver / süre / kaldır) ·
+ * Satın almalar (V113 mağaza ödemesi: kip, yapılandırma, abonelikler, bildirimler) ·
  * Rehberler (liste, ayrıntı, gizle, yeniden üret, sonuç, V99 devre / maç sonu
  * yorumu) · Takım dosyaları (V100 istihbarat: bulgular, kaynaklar, kodla
  * atılanlar, bulgu gizleme, elle hazırlatma) · Sorular (V99 "Bu maça sor") ·
@@ -76,6 +78,7 @@ type Sekme =
   | "olcum"
   | "kalibrasyon"
   | "uyeler"
+  | "satinAlmalar"
   | "rehberler"
   | "dosyalar"
   | "sorular"
@@ -94,6 +97,7 @@ const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "olcum", ad: "Ölçüm" },
   { kod: "kalibrasyon", ad: "Kalibrasyon" },
   { kod: "uyeler", ad: "Üyeler" },
+  { kod: "satinAlmalar", ad: "Satın almalar" },
   { kod: "rehberler", ad: "Rehberler" },
   { kod: "dosyalar", ad: "Takım dosyaları" },
   { kod: "sorular", ad: "Sorular" },
@@ -256,6 +260,7 @@ export default function TeleskorPremiumClient() {
       {sekme === "olcum" && <OlcumSekmesi rehberAc={setOlcumRehber} />}
       {sekme === "kalibrasyon" && <KalibrasyonSekmesi ayarlaraGec={() => setSekme("ayarlar")} />}
       {sekme === "uyeler" && <UyelerSekmesi />}
+      {sekme === "satinAlmalar" && <SatinAlmalarSekmesi />}
       {sekme === "rehberler" && <RehberlerSekmesi onSorular={sorulariGoster} />}
       {sekme === "dosyalar" && <DosyalarSekmesi ayarlaraGec={() => setSekme("ayarlar")} />}
       {sekme === "sorular" && <SorularSekmesi key={soruMacId ?? "tum"} baslangicMacId={soruMacId} />}
@@ -536,6 +541,9 @@ type SureKipi = "30" | "90" | "365" | "suresiz" | "tarih";
 
 type Secili = { id: number; kullaniciAdi: string; ad: string | null; eposta: string | null };
 
+/** Üyeliğin kaynağı (V113: mağaza abonelikleri). */
+const KAYNAK_ADI: Record<string, string> = { ELLE: "Elle", APP_STORE: "App Store", GOOGLE_PLAY: "Google Play" };
+
 function UyelerSekmesi() {
   const [liste, setListe] = useState<PremiumUye[] | null>(null);
   const [hata, setHata] = useState<string | null>(null);
@@ -627,7 +635,9 @@ function UyelerSekmesi() {
       <div className="card card-pad">
         <div className="card-title">Premium ver</div>
         <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
-          Ödeme bağlanana kadar üyelik elle verilir (kaynak: ELLE). Kullanıcı adı, e-posta ya da adla ara.
+          Panelden verilen süre mağaza aboneliğinden ayrı tutulur: etkin bitiş ikisinin en geçidir. &quot;Premium&apos;u
+          kaldır&quot; yalnız panelin verdiğini alır; mağazada ödenen abonelik sürer (iptal ve iade mağazada). Kullanıcı
+          adı, e-posta ya da adla ara.
         </div>
         {!secili ? (
           <>
@@ -785,7 +795,12 @@ function UyelerSekmesi() {
                     </td>
                     <td>{u.suresiz ? "Süresiz" : tarih(u.bitis)}</td>
                     <td>
-                      <div>{u.kaynak === "ELLE" ? "Elle" : u.kaynak}</div>
+                      <div>{KAYNAK_ADI[u.kaynak] ?? u.kaynak}</div>
+                      {u.elleBitis && u.magazaBitis && (
+                        <div className="cell-sub" data-iki-sure>
+                          Elle {tarih(u.elleBitis)} · Mağaza {tarih(u.magazaBitis)}
+                        </div>
+                      )}
                       <div className="cell-sub">
                         {u.veren ? `@${u.veren} · ` : ""}
                         {tarih(u.guncellendi)}

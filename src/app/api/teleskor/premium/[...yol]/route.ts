@@ -5,7 +5,7 @@ import { teleskorAdmin, teleskorResponse } from "@/lib/teleskor-guard";
 
 /**
  * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99, V100, V101, katman 4, V102,
- * V104-V107, V109).
+ * V104-V107, V109, V113).
  *
  * Kural api-1'de (gerekçe, süre, denetim kaydı); burası yalnız yöneticiyi
  * doğrular ve İZİNLİ yöntem + yol çiftlerini geçirir. Listede olmayan her
@@ -60,6 +60,11 @@ const IZINLI: { yontem: string; kalip: RegExp }[] = [
   { yontem: "POST", kalip: new RegExp(`^anketler/${KIMLIK}/durum$`) },
   { yontem: "DELETE", kalip: new RegExp(`^anketler/${KIMLIK}/yorumlar/${KIMLIK}$`) },
   { yontem: "GET", kalip: /^erken-erisim$/ },
+  // V113: mağaza abonelikleri, bildirim defteri, mağazaya yeniden sor, Apple test bildirimi.
+  { yontem: "GET", kalip: /^satin-almalar$/ },
+  { yontem: "GET", kalip: /^satin-almalar\/bildirimler$/ },
+  { yontem: "POST", kalip: new RegExp(`^satin-almalar/${KIMLIK}/yenile$`) },
+  { yontem: "POST", kalip: /^satin-almalar\/apple-test$/ },
 ];
 
 /** Yol başına geçirilen sorgu parametreleri (başkası atılır). */
@@ -75,6 +80,8 @@ const SORGU: Record<string, string[]> = {
   "karsilastirma-yorumlari": ["sayfa", "boyut"],
   bildirimler: ["tur", "sayfa", "boyut"],
   yarisma: ["hafta"],
+  "satin-almalar": ["durum", "platform", "q", "sayfa", "boyut"],
+  "satin-almalar/bildirimler": ["adet"],
 };
 
 type Baglam = { params: Promise<{ yol: string[] }> };

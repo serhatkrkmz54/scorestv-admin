@@ -2293,6 +2293,9 @@ export interface PremiumUye {
   verildi: string;
   guncellendi: string;
   aktif: boolean;
+  /** V113: panelin verdiği süre ve mağaza aboneliğinin süresi (bitis ikisinin en geçi). */
+  elleBitis?: string | null;
+  magazaBitis?: string | null;
 }
 
 /** Süre tam olarak biriyle: gün sayısı, bitiş günü (YYYY-AA-GG) ya da süresiz. */
@@ -3110,4 +3113,84 @@ export interface PremiumAnketIstegi {
 export interface PremiumErkenErisim {
   anahtar: string;
   katalog: { kod: string; ad: string; aciklama: string; acik: boolean }[];
+}
+
+// ---------------------------------------------------------------- V113 mağaza ödemesi
+
+export type PremiumAbonelikDurumu =
+  | "DENEME"
+  | "AKTIF"
+  | "EK_SURE"
+  | "ODEME_SORUNU"
+  | "DURAKLATILDI"
+  | "BEKLIYOR"
+  | "SURESI_DOLDU"
+  | "IADE";
+
+/** Bir mağaza aboneliği (işlem kimliği ve belirteç yanıtta yok). */
+export interface PremiumSatinAlma {
+  id: number;
+  userId: number;
+  kullaniciAdi: string;
+  platform: "APP_STORE" | "GOOGLE_PLAY";
+  urun: string;
+  durum: PremiumAbonelikDurumu;
+  deneme: boolean;
+  otomatikYenileme: boolean;
+  donemSonu?: string | null;
+  erisimBitis?: string | null;
+  ortam: "PRODUCTION" | "SANDBOX";
+  olusturuldu: string;
+  guncellendi: string;
+  sonKontrol: string;
+  sonIslem?: string | null;
+}
+
+export interface PremiumSatinAlmaSayaclari {
+  erisimli: number;
+  deneme: number;
+  ucretli: number;
+  apple: number;
+  google: number;
+  yenilemesiKapali: number;
+  iade: number;
+  deneme_ortami: number;
+  toplam: number;
+}
+
+export interface PremiumOdemeYapilandirma {
+  kip: "KAPALI" | "TEST" | "ACIK" | string;
+  testHesaplari: string[];
+  urunler: string[];
+  apple: { hazir: boolean; eksik: string[] };
+  google: { hazir: boolean; eksik: string[] };
+}
+
+export interface PremiumSatinAlmaSayfasi {
+  toplam: number;
+  sayfa: number;
+  boyut: number;
+  satirlar: PremiumSatinAlma[];
+  sayaclar: PremiumSatinAlmaSayaclari;
+  yapilandirma: PremiumOdemeYapilandirma;
+}
+
+export interface PremiumOdemeBildirimi {
+  id: number;
+  platform: "APP_STORE" | "GOOGLE_PLAY";
+  tur: string;
+  altTur?: string | null;
+  ortam?: string | null;
+  sonuc: "ALINDI" | "ISLENDI" | "SAHIPSIZ" | "YOK_SAYILDI" | "HATA";
+  hata?: string | null;
+  deneme: number;
+  zaman: string;
+  satinAlmaId?: number | null;
+  kullaniciAdi?: string | null;
+}
+
+export interface PremiumSatinAlmaYenileSonucu {
+  durum: PremiumAbonelikDurumu;
+  erisimBitis?: string | null;
+  otomatikYenileme: boolean;
 }
