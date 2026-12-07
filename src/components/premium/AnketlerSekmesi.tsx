@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   apiPremiumAnket,
+  apiPremiumAnketDosya,
   apiPremiumAnketDurum,
   apiPremiumAnketKaydet,
   apiPremiumAnketSil,
   apiPremiumAnketYorumSil,
   apiPremiumAnketler,
 } from "@/lib/api-client";
-import type { PremiumAnket, PremiumAnketDurumu, PremiumAnketListesi } from "@/lib/types";
+import type { PremiumAnket, PremiumAnketDurumu, PremiumAnketListesi, PremiumAnketMedyasi } from "@/lib/types";
 import { useEscIleKapat } from "@/lib/esc-kapat";
 import TeleskorOnayModal from "../TeleskorOnayModal";
 import TeleskorAyarlarClient from "../TeleskorAyarlarClient";
 import { hataMetni, okumaHatasi, sayi, tarih } from "./ortak";
+import AnketDosyasi from "./AnketDosyasi";
 
 /**
  * PREMIUM ANKETLERİ (api-1 V109, `/admin/premium/anketler`).
@@ -24,12 +26,23 @@ import { hataMetni, okumaHatasi, sayi, tarih } from "./ortak";
  * ayrıntı penceresinde (sonucu üyelere gizli ankette de). Oy verilmiş ankette
  * seçenekler ve seçim biçimi değiştirilemez (api-1 409). Her yazma gerekçe
  * ister ve denetime `PREMIUM_ANKET_YONETILDI` olarak geçer.
+ *
+ * <p>V110: ankete (sorunun altında, en çok 4 dosya, tek video) ve her seçeneğe
+ * (bir görsel ya da video — "Ayın golü" adaylarının videoları) dosya eklenir.
+ * Dosya seçilir seçilmez yöneticinin hesabıyla Teleskor'un medya hattına
+ * yüklenir; anket kaydedilince bağlanır (kaydedilmeyen dosyayı gece temizliği
+ * siler). Kayıt TAM listeyi gönderir: kaldırılan dosya anketten ayrılır.
  */
 const DURUM: Record<string, { sinif: string; ad: string }> = {
   TASLAK: { sinif: "badge badge-draft", ad: "Taslak" },
   YAYINDA: { sinif: "badge badge-published", ad: "Yayında" },
   KAPALI: { sinif: "badge badge-archived", ad: "Kapalı" },
 };
+
+/** Anketin ve seçeneklerinin dosya sayısı (V110). */
+function dosyaSayisi(a: PremiumAnket): number {
+  return (a.medya?.length ?? 0) + a.secenekler.filter((s) => s.medya).length;
+}
 
 function durumRozeti(a: PremiumAnket) {
   if (a.durum === "YAYINDA" && !a.acik) return <span className="badge badge-scheduled">Süresi doldu</span>;
@@ -114,6 +127,7 @@ export default function AnketlerSekmesi() {
                         {a.secenekler.length} seçenek · {a.coklu ? `çoklu${a.enCok ? ` (en çok ${a.enCok})` : ""}` : "tek"}{" "}
                         seçim{a.yorumAcik ? " · yorum açık" : ""}
                         {a.sonucGorunur ? "" : " · sonuç gizli"}
+                        {dosyaSayisi(a) > 0 ? ` · ${dosyaSayisi(a)} dosya` : ""}
                       </div>
                     </td>
                     <td>{durumRozeti(a)}</td>
@@ -232,6 +246,13 @@ function AnketAyrintisi({
               <div>
                 <div style={{ fontWeight: 700, fontSize: 16 }}>{d.soru}</div>
                 {d.aciklama && <div className="muted" style={{ marginTop: 4 }}>{d.aciklama}</div>}
+                {(d.medya?.length ?? 0) > 0 && (
+                  <div data-anket-medya style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                    {d.medya!.map((m) => (
+                      <AnketDosyasi key={m.id} m={m} boyut={96} />
+                    ))}
+                  </div>
+                )}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 8 }}>
                   {durumRozeti(d)}
                   <span className="muted" style={{ fontSize: 12.5 }}>
@@ -323,9 +344,14 @@ function AnketAyrintisi({
                     const yuzde = r?.yuzde ?? 0;
                     return (
                       <div key={s.id} data-anket-secenek={s.id}>
-                        <div className="spread" style={{ fontSize: 13.5, gap: 8 }}>
-                          <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                            {s.id}. {s.metin}
+                        <div className="spread" style={{ fontSize: 13.5, gap: 8, alignItems: "center" }}>
+                          <span
+                            style={{ minWidth: 0, overflowWrap: "anywhere", display: "flex", gap: 8, alignItems: "center" }}
+                          >
+                            {s.medya && <AnketDosyasi m={s.medya} boyut={40} />}
+                            <span>
+                              {s.id}. {s.metin}
+                            </span>
                           </span>
                           <span style={{ whiteSpace: "nowrap" }}>
                             {sayi(r?.sayi ?? 0)} oy · %{yuzde.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}
@@ -445,6 +471,22 @@ function yerelSaat(iso: string | undefined): string {
   return `${v("year")}-${v("month")}-${v("day")}T${v("hour")}:${v("minute")}`;
 }
 
+/** Görsel 5 MB, video 50 MB (api-1 uçlarının sınırı; büyük dosya hiç gönderilmez). */
+const GORSEL_EN_COK = 5 * 1024 * 1024;
+const VIDEO_EN_COK = 50 * 1024 * 1024;
+const ANKET_DOSYA_EN_COK = 4;
+
+/** Seçilen dosyanın baştan reddi (sunucu da reddeder; 50 MB'ı boşuna yüklememek için). */
+function dosyaHatasi(dosya: File): string | null {
+  const video = dosya.type.startsWith("video/");
+  if (!video && !dosya.type.startsWith("image/")) return `${dosya.name}: yalnız görsel ya da video eklenebilir.`;
+  if (video && dosya.size > VIDEO_EN_COK) return `${dosya.name}: video en çok 50 MB olabilir.`;
+  if (!video && dosya.size > GORSEL_EN_COK) return `${dosya.name}: görsel en çok 5 MB olabilir.`;
+  return null;
+}
+
+type SecenekGirdisi = { k: number; metin: string; medya: PremiumAnketMedyasi | null };
+
 function AnketFormu({
   anket,
   onKapat,
@@ -457,7 +499,14 @@ function AnketFormu({
   const pencere = useEscIleKapat(onKapat);
   const [soru, setSoru] = useState(anket?.soru ?? "");
   const [aciklama, setAciklama] = useState(anket?.aciklama ?? "");
-  const [secenekler, setSecenekler] = useState<string[]>(anket?.secenekler.map((s) => s.metin) ?? ["", ""]);
+  const [secenekler, setSecenekler] = useState<SecenekGirdisi[]>(
+    anket?.secenekler.map((s, i) => ({ k: i, metin: s.metin, medya: s.medya ?? null })) ?? [
+      { k: 0, metin: "", medya: null },
+      { k: 1, metin: "", medya: null },
+    ],
+  );
+  const [medya, setMedya] = useState<PremiumAnketMedyasi[]>(anket?.medya ?? []);
+  const [yukleniyor, setYukleniyor] = useState(0);
   const [coklu, setCoklu] = useState(anket?.coklu ?? false);
   const [enCok, setEnCok] = useState(anket?.enCok ? String(anket.enCok) : "");
   const [yorumAcik, setYorumAcik] = useState(anket?.yorumAcik ?? false);
@@ -467,21 +516,70 @@ function AnketFormu({
   const [hata, setHata] = useState<string | null>(null);
   const [mesgul, setMesgul] = useState(false);
   const oyVar = (anket?.oyVeren ?? anket?.sonuc?.oyVeren ?? 0) > 0;
+  const genelSecici = useRef<HTMLInputElement | null>(null);
+  const secenekSecici = useRef<HTMLInputElement | null>(null);
+  /** Seçenek dosya seçicisinin hangi seçenek için açıldığı (`k`). */
+  const hedefSecenek = useRef<number | null>(null);
+  /** Yeni seçeneğin kararlı anahtarı (sıra değişse de yükleme doğru seçeneğe gitsin). */
+  const sonrakiK = useRef(100);
+
+  /**
+   * SIRAYLA yükler (sürüm notunun gerekçesi: aynı anda dört istek saatlik kotayı
+   * hızlı tüketir ve hangi dosyanın hangi hatayı verdiği belirsizleşir).
+   */
+  async function yukle(dosyalar: File[], hedef: "genel" | number) {
+    for (const dosya of dosyalar) {
+      const h = dosyaHatasi(dosya);
+      if (h) {
+        setHata(h);
+        continue;
+      }
+      setYukleniyor((n) => n + 1);
+      try {
+        const m = await apiPremiumAnketDosya(dosya);
+        if (hedef === "genel") setMedya((l) => [...l, m]);
+        else setSecenekler((l) => l.map((x) => (x.k === hedef ? { ...x, medya: m } : x)));
+        setHata(null);
+      } catch (e) {
+        setHata(hataMetni(e));
+      } finally {
+        setYukleniyor((n) => n - 1);
+      }
+    }
+  }
+
+  function genelSecildi(liste: FileList | null) {
+    if (!liste || liste.length === 0) return;
+    const kalan = ANKET_DOSYA_EN_COK - medya.length;
+    const secilen = Array.from(liste).slice(0, Math.max(0, kalan));
+    if (liste.length > secilen.length) setHata(`Ankete en çok ${ANKET_DOSYA_EN_COK} dosya eklenebilir.`);
+    const videoVar = medya.some((m) => m.tur === "VIDEO");
+    const videolar = secilen.filter((d) => d.type.startsWith("video/")).length;
+    if (videolar + (videoVar ? 1 : 0) > 1) {
+      setHata("Anketin kendisine tek video eklenebilir; adayların videolarını seçeneklere ekle.");
+      return;
+    }
+    void yukle(secilen, "genel");
+  }
 
   async function kaydet() {
     setMesgul(true);
     setHata(null);
     try {
+      // Metni boş seçenek atılır, dosyası da onunla gider (iki liste aynı sırada kalır).
+      const dolu = secenekler.map((x) => ({ ...x, metin: x.metin.trim() })).filter((x) => x.metin.length > 0);
       const a = await apiPremiumAnketKaydet(anket?.id ?? null, {
         soru,
         aciklama,
-        secenekler: secenekler.map((s) => s.trim()).filter((s) => s.length > 0),
+        secenekler: dolu.map((x) => x.metin),
         coklu,
         enCok: coklu && enCok.trim() ? Number(enCok) : null,
         yorumAcik,
         sonucGorunur,
         bitis: bitis || null,
         reason: gerekce,
+        medya: medya.map((m) => m.id),
+        secenekMedyasi: dolu.map((x) => x.medya?.id ?? null),
       });
       onKaydedildi(a);
     } catch (e) {
@@ -491,12 +589,14 @@ function AnketFormu({
     }
   }
 
-  const dolu = secenekler.filter((s) => s.trim()).length;
-  const kaydedilir = soru.trim().length >= 3 && dolu >= 2 && gerekce.trim().length >= 3 && !mesgul;
+  const dolu = secenekler.filter((x) => x.metin.trim()).length;
+  const kaydedilir =
+    soru.trim().length >= 3 && dolu >= 2 && gerekce.trim().length >= 3 && !mesgul && yukleniyor === 0;
+  const kabul = "image/jpeg,image/png,image/webp,video/mp4,video/quicktime";
 
   return (
     <div ref={pencere} className="modal-overlay" onClick={onKapat}>
-      <div className="modal" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="card-title" style={{ margin: 0 }}>
             {anket ? `Anketi düzenle #${anket.id}` : "Yeni anket"}
@@ -505,12 +605,12 @@ function AnketFormu({
             Vazgeç
           </button>
         </div>
-        <div className="card-pad" style={{ display: "grid", gap: 12 }}>
+        <div className="card-pad" style={{ display: "grid", gap: 12, gridTemplateColumns: "minmax(0, 1fr)" }}>
           {hata && <div className="alert alert-error">{hata}</div>}
           {oyVar && (
             <div className="alert alert-warning">
               Bu ankete oy verilmiş: seçenekler ve seçim biçimi değiştirilemez (yazım düzeltmesi dahil). Soru,
-              açıklama, yorum, sonuç ve bitiş değişebilir.
+              açıklama, görsel ve videolar, yorum, sonuç ve bitiş değişebilir.
             </div>
           )}
           <label className="field">
@@ -527,23 +627,90 @@ function AnketFormu({
               onChange={(e) => setAciklama(e.target.value)}
             />
           </label>
+          <div className="field" data-anket-form-medya>
+            <span className="label">
+              Görsel ve video (isteğe bağlı; sorunun altında görünür, en çok {ANKET_DOSYA_EN_COK} dosya, tek video)
+            </span>
+            {medya.length > 0 && (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+                {medya.map((m) => (
+                  <AnketDosyasi key={m.id} m={m} onKaldir={() => setMedya((l) => l.filter((x) => x.id !== m.id))} />
+                ))}
+              </div>
+            )}
+            <div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={medya.length >= ANKET_DOSYA_EN_COK || yukleniyor > 0}
+                onClick={() => genelSecici.current?.click()}
+              >
+                Görsel ya da video ekle
+              </button>
+            </div>
+            <input
+              ref={genelSecici}
+              type="file"
+              multiple
+              accept={kabul}
+              style={{ display: "none" }}
+              onChange={(e) => {
+                genelSecildi(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </div>
           <div className="field">
-            <span className="label">Seçenekler (2-8, her biri en çok 80 karakter)</span>
+            <span className="label">Seçenekler (2-8, her biri en çok 80 karakter; her seçeneğe bir görsel ya da video)</span>
             <div style={{ display: "grid", gap: 6 }}>
-              {secenekler.map((s, i) => (
-                <div key={i} style={{ display: "flex", gap: 6 }}>
+              {secenekler.map((x, i) => (
+                <div
+                  key={x.k}
+                  data-anket-form-secenek={i + 1}
+                  style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}
+                >
                   <input
                     className="input"
+                    style={{ flex: "1 1 220px", minWidth: 0 }}
                     aria-label={`Seçenek ${i + 1}`}
                     maxLength={80}
-                    value={s}
+                    value={x.metin}
                     disabled={oyVar}
-                    onChange={(e) => setSecenekler(secenekler.map((x, j) => (j === i ? e.target.value : x)))}
+                    onChange={(e) =>
+                      setSecenekler(secenekler.map((y) => (y.k === x.k ? { ...y, metin: e.target.value } : y)))
+                    }
                   />
+                  {x.medya ? (
+                    <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                      <AnketDosyasi m={x.medya} boyut={40} />
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        aria-label={`Seçenek ${i + 1} dosyasını kaldır`}
+                        onClick={() => setSecenekler((l) => l.map((y) => (y.k === x.k ? { ...y, medya: null } : y)))}
+                      >
+                        Dosyayı kaldır
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      aria-label={`Seçenek ${i + 1} için görsel ya da video ekle`}
+                      disabled={yukleniyor > 0}
+                      onClick={() => {
+                        hedefSecenek.current = x.k;
+                        secenekSecici.current?.click();
+                      }}
+                    >
+                      Görsel / video
+                    </button>
+                  )}
                   <button
+                    type="button"
                     className="btn btn-ghost btn-sm"
                     disabled={oyVar || secenekler.length <= 2}
-                    onClick={() => setSecenekler(secenekler.filter((_, j) => j !== i))}
+                    onClick={() => setSecenekler(secenekler.filter((y) => y.k !== x.k))}
                   >
                     Çıkar
                   </button>
@@ -551,13 +718,34 @@ function AnketFormu({
               ))}
               <div>
                 <button
+                  type="button"
                   className="btn btn-ghost btn-sm"
                   disabled={oyVar || secenekler.length >= 8}
-                  onClick={() => setSecenekler([...secenekler, ""])}
+                  onClick={() => {
+                    sonrakiK.current += 1;
+                    setSecenekler([...secenekler, { k: sonrakiK.current, metin: "", medya: null }]);
+                  }}
                 >
                   Seçenek ekle
                 </button>
               </div>
+            </div>
+            <input
+              ref={secenekSecici}
+              type="file"
+              accept={kabul}
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const d = e.target.files?.[0];
+                const hedef = hedefSecenek.current;
+                e.target.value = "";
+                if (d && hedef != null) void yukle([d], hedef);
+              }}
+            />
+            <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+              Görsel en çok 5 MB, video en çok 50 MB ve 60 saniye; dosya seçilir seçilmez yüklenir, anket kaydedilince
+              bağlanır. Uygulamada dosyanın üstüne dokunan üye onu tam ekran açar.
+              {yukleniyor > 0 ? ` Yükleniyor (${yukleniyor})…` : ""}
             </div>
           </div>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
@@ -611,7 +799,13 @@ function AnketFormu({
               Vazgeç
             </button>
             <button className="btn btn-primary" disabled={!kaydedilir} onClick={() => void kaydet()}>
-              {mesgul ? "Kaydediliyor…" : anket ? "Kaydet" : "Taslak olarak kaydet"}
+              {yukleniyor > 0
+                ? "Dosya yükleniyor…"
+                : mesgul
+                  ? "Kaydediliyor…"
+                  : anket
+                    ? "Kaydet"
+                    : "Taslak olarak kaydet"}
             </button>
           </div>
         </div>

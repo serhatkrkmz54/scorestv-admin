@@ -21,6 +21,7 @@ import type {
   PremiumYarismaHaftasi,
   PremiumAnket,
   PremiumAnketListesi,
+  PremiumAnketMedyasi,
   PremiumAnketIstegi,
   PremiumAnketDurumu,
   PremiumErkenErisim,
@@ -1170,6 +1171,19 @@ export async function apiPremiumAnketDurum(
 ): Promise<PremiumAnket> {
   const res = await fetch(`/api/teleskor/premium/anketler/${id}/durum`, jsonInit("POST", { durum, reason }));
   return parse<PremiumAnket>(res);
+}
+
+/**
+ * V110: anket görseli ya da videosu — dosya Teleskor'un medya hattına İŞLEMİ YAPAN
+ * yöneticinin hesabıyla yüklenir (destek cevabı ekinin BFF yolu, `/api/teleskor/destek/medya`:
+ * görsel `/me/medya` 5 MB, video `/me/medya-video` 50 MB / 60 sn); dönen kimlik anket
+ * kaydedilirken `medya` / `secenekMedyasi` içinde gider. Kaydedilmeyen dosyayı gece temizliği siler.
+ */
+export async function apiPremiumAnketDosya(dosya: File): Promise<PremiumAnketMedyasi> {
+  const form = new FormData();
+  form.append("file", dosya);
+  const res = await fetch("/api/teleskor/destek/medya", { method: "POST", body: form });
+  return parse<PremiumAnketMedyasi>(res);
 }
 
 /** V109: anketi oylarıyla siler. */

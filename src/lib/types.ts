@@ -3015,10 +3015,27 @@ export interface PremiumKalibrasyon {
   uretim: { olasilikli: number; sinirlanan: number; temelli: number };
 }
 
+/**
+ * V110: anketin ya da seçeneğin dosyası (Teleskor medya hattı). Videoda `kucuk`/`buyuk`
+ * kapak karesi, `video` mp4. Depo kapalıyken (yerel) adresler gelmez.
+ */
+export interface PremiumAnketMedyasi {
+  id: number;
+  tur: "FOTO" | "VIDEO" | string;
+  kucuk?: string;
+  buyuk?: string;
+  video?: string;
+  genislik?: number;
+  yukseklik?: number;
+  saniye?: number;
+}
+
 /** V109: Premium anketi (panel görünümü; kullanıcı ucu `benim` ekler). */
 export interface PremiumAnketSecenegi {
   id: number;
   metin: string;
+  /** V110: seçeneğin görseli ya da videosu (yalnız varsa). */
+  medya?: PremiumAnketMedyasi;
 }
 
 export interface PremiumAnketSonucu {
@@ -3040,6 +3057,8 @@ export interface PremiumAnket {
   id: number;
   soru: string;
   aciklama?: string;
+  /** V110: anketin kendi dosyaları (sırasıyla; yalnız varsa). */
+  medya?: PremiumAnketMedyasi[];
   secenekler: PremiumAnketSecenegi[];
   coklu: boolean;
   enCok?: number;
@@ -3074,6 +3093,10 @@ export interface PremiumAnketIstegi {
   /** Türkiye saati "2026-12-20T23:59" ya da boş (elle kapatılana kadar). */
   bitis?: string | null;
   reason: string;
+  /** V110: anketin dosyaları, TAM liste (en çok 4, tek video); alan yoksa dosyalara dokunulmaz. */
+  medya?: number[];
+  /** V110: `secenekler` ile aynı uzunluk ve sıra; dosyasız seçenekte null. */
+  secenekMedyasi?: (number | null)[];
 }
 
 /** Erken erişim kataloğu (api-1 `GET /admin/premium/erken-erisim`). */
