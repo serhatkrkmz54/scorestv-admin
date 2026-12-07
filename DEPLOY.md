@@ -61,7 +61,11 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3200/login   # 200
 ```
 
 teleskor-backend compose'u önce ayakta olmalı (`teleskor_default` ağını o
-açıyor). Güncelleme: `git pull && docker compose -f compose.prod.yaml up -d --build`.
+açıyor). Güncelleme (7 Aralık 2026'dan beri): `cd /opt/teleskor/panel && ./guncelle.sh`
+— çeker, derler, eski konteyner çalışırken Docker'ın çöp toplamasını bekler,
+sonra yeniler. Elle `up -d --build` yazılırsa yenileme çöp silinene kadar
+takılabilir, panel o sürede kapalı (gerekçe teleskor-backend `guncelle.sh`,
+`docs/SUNUCU-KURULUM.md` "Dağıtım takılırsa").
 
 ## 3. api-1 — nginx (İKİ ADIM: önce fark, sonra kopya)
 

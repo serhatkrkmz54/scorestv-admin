@@ -19,7 +19,10 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+# `.next/cache` aynı adımda silinir: son imaja girmiyor, ama derleme katmanında
+# kalıp her dağıtımda sunucunun çöp toplamasına iş bırakıyordu (7 Aralık 2026,
+# teleskor-backend guncelle.sh "ÇÖP TOPLAMA").
+RUN npm run build && rm -rf .next/cache
 
 # ---- Stage 3: runner ----
 FROM node:20-alpine AS runner
