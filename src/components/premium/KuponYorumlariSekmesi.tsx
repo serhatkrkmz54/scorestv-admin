@@ -212,6 +212,15 @@ export default function KuponYorumlariSekmesi() {
                       </span>
                     )}
                     {t && rozet(KUPON_DURUMU, t.durum)}
+                    {k.akistan && (
+                      <span
+                        className="badge"
+                        data-akistan={k.id}
+                        title="Akışta başkasının paylaştığı kupon; sahibine bildirim gitmez"
+                      >
+                        Akıştan{k.gonderiSahibi ? ` · @${k.gonderiSahibi}` : ""}
+                      </span>
+                    )}
                     {k.gonderiId != null && <span className="muted">gönderi #{k.gonderiId}</span>}
                     <span className="muted">{k.maliyet != null ? dolar(k.maliyet, 4) : ""}</span>
                     <span style={{ marginLeft: "auto", display: "inline-flex", gap: 6 }}>
@@ -386,6 +395,9 @@ function KuponAyrintisi({ k }: { k: PremiumKuponYorumu }) {
           Yapay zekânın yorumu
           {k.cevaplandi ? ` · ${tarih(k.cevaplandi)}` : ""} · istendi {tarih(k.zaman)}
           {k.gonderiId != null ? ` · gönderi #${k.gonderiId}` : ""}
+          {k.akistan
+            ? ` · akıştaki kupon${k.gonderiSahibi ? ` (sahibi @${k.gonderiSahibi})` : " (gönderi silinmiş)"}`
+            : ""}
         </div>
         {k.yorum ? (
           <MetinKutusu metin={k.yorum} />

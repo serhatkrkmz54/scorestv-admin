@@ -2577,8 +2577,15 @@ export interface PremiumKuponYorumu {
   id: number;
   userId: number;
   kullaniciAdi?: string | null;
-  /** Yorum bir gönderiden (kendi tahmin / kupon gönderisi) istendiyse. */
+  /** Yorum bir gönderiden istendiyse (gönderi sonradan silinirse yok). */
   gonderiId?: number | null;
+  /**
+   * api-1 V112 (7 Aralık 2026): kupon akışta BAŞKASININ gönderisi. Eski
+   * api-1'de alan yok (hepsi kendi kuponu ya da elle kurulan).
+   */
+  akistan?: boolean | null;
+  /** Akıştaki kuponun sahibinin kullanıcı adı (gönderi duruyorsa). */
+  gonderiSahibi?: string | null;
   hesap?: PremiumKuponHesabi | null;
   yorum?: string | null;
   /** Panel işleyicinin iç durumunu da görür: ISLENIYOR. */
