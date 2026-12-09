@@ -17,6 +17,8 @@ import { Kutu, MetinKutusu, dolar, okumaHatasi, sayi, tarih } from "./ortak";
  * hesaplanıp saklanan hesap (sonradan değişen skor burada güncellenmez).
  * "Sil" yorumu kuponuyla siler (gerekçe ister, denetime
  * `PREMIUM_KUPON_YORUMU_SILINDI` olarak geçer; kupon ve yorum metni kayda girmez).
+ * V114: Premium üyesi olmayan hesabın haftalık tadım hakkıyla yorumlattığı
+ * satırda "Tadım" rozeti (günlük hak yerine haftalık tadım hakkından).
  *
  * <p>Tepede kupon yorumu ve canlı olasılık ayarları — Ayarlar sekmesindeki
  * satırların aynısı (aynı gerekçe ve denetim akışı, kaydedildiği an geçerli).
@@ -168,8 +170,9 @@ export default function KuponYorumlariSekmesi() {
       <TeleskorAyarlarClient anahtarlar={KUPON_AYARLARI} baslik="Kupon yorumu ve canlı olasılık" />
       <div className="card card-pad" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <div className="muted" style={{ fontSize: 12.5, flex: "1 1 320px", minWidth: 0 }}>
-          Kuponun sayıları (olasılık, piyasa, oran, beklenen getiri) yorum istendiği anda kodla hesaplanır ve öyle
-          saklanır; yapay zekânın yorumu kuyruktan gelir. Hata alan yorumun hakkı kullanıcıya geri verilir.
+          {"Kuponun sayıları (olasılık, piyasa, oran, beklenen getiri) yorum istendiği anda kodla hesaplanır ve öyle " +
+            "saklanır; yapay zekânın yorumu kuyruktan gelir. Hata alan yorumun hakkı kullanıcıya geri verilir " +
+            '("Tadım" rozetli satırda haftalık tadım hakkı).'}
         </div>
         <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={() => setSurum((x) => x + 1)}>
           Yenile
@@ -219,6 +222,15 @@ export default function KuponYorumlariSekmesi() {
                         title="Akışta başkasının paylaştığı kupon; sahibine bildirim gitmez"
                       >
                         Akıştan{k.gonderiSahibi ? ` · @${k.gonderiSahibi}` : ""}
+                      </span>
+                    )}
+                    {k.tadim && (
+                      <span
+                        className="badge badge-notr"
+                        data-tadim={k.id}
+                        title="Premium üyesi olmayan hesap haftalık tadım hakkıyla yorumlattı: günlük kupon hakkından düşmez, günlük toplam tavana sayılır; yorum hata alırsa tadım hakkı geri verilir"
+                      >
+                        Tadım
                       </span>
                     )}
                     {k.gonderiId != null && <span className="muted">gönderi #{k.gonderiId}</span>}

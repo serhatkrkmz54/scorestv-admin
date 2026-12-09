@@ -2257,6 +2257,11 @@ export interface PremiumOzet {
     bugunDosya?: number;
     /** V102: bugün istenen "Kuponumu yorumla" yorumu (Türkiye günü; eski sunucuda yok). */
     bugunKupon?: number;
+    /**
+     * V114: bugün kullanılan haftalık tadım hakkı (Türkiye günü; HATA'ya düşüp
+     * iade edilen kupon tadımı sayılmaz; eski sunucuda yok).
+     */
+    bugunTadim?: number;
   };
   gunluk: {
     gun: string;
@@ -2589,6 +2594,12 @@ export interface PremiumKuponYorumu {
   akistan?: boolean | null;
   /** Akıştaki kuponun sahibinin kullanıcı adı (gönderi duruyorsa). */
   gonderiSahibi?: string | null;
+  /**
+   * api-1 V114 (9 Aralık 2026): Premium üyesi olmayan hesap haftalık TADIM
+   * hakkıyla yorumlattı (günlük kupon hakkından düşmez, genel tavana sayılır).
+   * Eski api-1'de alan yok.
+   */
+  tadim?: boolean | null;
   hesap?: PremiumKuponHesabi | null;
   yorum?: string | null;
   /** Panel işleyicinin iç durumunu da görür: ISLENIYOR. */

@@ -60,7 +60,8 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./pre
  * Sekmeler: Özet (durum, maliyet, karne) · Ölçüm (V99: huni, lig başına
  * maliyet / okunma, okunmayan rehberler) · Kalibrasyon (katman 4: olasılıkların
  * isabeti, Brier; olasılık sınırının etkisi) · Üyeler (ver / süre / kaldır) ·
- * Satın almalar (V113 mağaza ödemesi: kip, yapılandırma, abonelikler, bildirimler) ·
+ * Satın almalar (V113 mağaza ödemesi: kip, yapılandırma, abonelikler, bildirimler;
+ * V114 kancalar ve tadım hakkı ayarları) ·
  * Rehberler (liste, ayrıntı, gizle, yeniden üret, sonuç, V99 devre / maç sonu
  * yorumu) · Takım dosyaları (V100 istihbarat: bulgular, kaynaklar, kodla
  * atılanlar, bulgu gizleme, elle hazırlatma) · Sorular (V99 "Bu maça sor") ·
@@ -235,7 +236,8 @@ export default function TeleskorPremiumClient() {
           <div className="muted" style={{ fontSize: 13 }}>
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
             takım dosyaları, maliyet, tutma karnesi, okunma ölçümü, &quot;Bu maça sor&quot; soruları ve &quot;Kuponumu
-            yorumla&quot;, koç ve karşılaştırma yorumları, favori takım bildirimleri, haftalık tahmin yarışması, anketler ve erken erişim. Her
+            yorumla&quot;, koç ve karşılaştırma yorumları, favori takım bildirimleri, haftalık tahmin yarışması, anketler, erken erişim,
+            ücretsiz ekranlardaki kancalar ve tadım hakkı. Her
             değişiklik gerekçe
             ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
             dosyasında.
@@ -282,6 +284,8 @@ export default function TeleskorPremiumClient() {
             sınırı (yapay zekânın olasılığı istatistik modelinden en çok kaç puan ayrılabilir; isabete etkisi
             Kalibrasyon sekmesinde), canlı kazanma olasılığı ve &quot;Kuponumu yorumla&quot; (günlük hak ve toplam
             tavan) ayarları da bu grupta.
+            {" Ücretsiz ekranlardaki kilitli Premium kancaları ve haftalık tadım hakkı yalnız satın alma o kullanıcıya " +
+              "açıkken görünür (Satın almalar sekmesinde ödeme kipiyle birlikte de)."}
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>
@@ -361,7 +365,9 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
   // V102: kupon yorumu maliyeti (eski sunucuda alan yok, sütun çizilmez).
   const kuponKirilimi = o.gunluk.some((g) => g.maliyetKupon != null);
   // Dokuz kutu dört sütunda tek kutuluk sıra bırakır: üçerli; on kutu beşerli.
-  const kutuSayisi = 6 + [s.bugunSoru, s.bugunYorum, s.bugunDosya, s.bugunKupon].filter((x) => x != null).length;
+  // On bir kutu (V114 tadım kutusuyla) dört sütunda 4 + 4 + 3: varsayılan.
+  const kutuSayisi =
+    6 + [s.bugunSoru, s.bugunYorum, s.bugunDosya, s.bugunKupon, s.bugunTadim].filter((x) => x != null).length;
   const kutuSinifi = kutuSayisi === 9 ? " uc-sutun" : kutuSayisi === 10 ? " bes-sutun" : "";
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -421,6 +427,13 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         )}
         {s.bugunKupon != null && (
           <Kutu baslik="Bugün kupon yorumu" deger={sayi(s.bugunKupon)} ipucu={'yazılan "Kuponumu yorumla" yorumu (Türkiye günü)'} />
+        )}
+        {s.bugunTadim != null && (
+          <Kutu
+            baslik="Bugün tadım"
+            deger={sayi(s.bugunTadim)}
+            ipucu="kullanılan haftalık tadım hakkı: rehber + kupon (iade edilen hariç, Türkiye günü)"
+          />
         )}
       </div>
 

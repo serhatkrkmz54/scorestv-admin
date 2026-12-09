@@ -17,7 +17,9 @@ import { Kutu, dolar, gunYaz, hataMetni, ligListesi, okumaHatasi, sayi, tarih, y
  * <p>Huni (uygulamanın olayları + sunucunun kendi saydıkları, sıra
  * sunucunun), olayların gün gün grafiği, üyelik sayaçları, lig başına maliyet
  * ve okunma, okunmayan rehberler, devre / maç sonu yorumu, "Bu maça sor",
- * (V100) takım dosyası ve (V102) "Kuponumu yorumla" sayaçları.
+ * (V100) takım dosyası ve (V102) "Kuponumu yorumla" sayaçları. V114
+ * (tadımlık Premium): huniye uygulamanın "Premium kancası görüldü" ve
+ * sunucunun "Tadım hakkı kullanıldı" adımları gelir (sıra ve ad sunucunun).
  *
  * <p>"Otomatik üretimden çıkar": ligi `premium_rehber_ligler` ayarından
  * çıkarır — Ayarlar sekmesinin AYNI yazma yolu (`PUT /ayarlar/{anahtar}`,
@@ -31,8 +33,21 @@ type Donem = (typeof DONEMLER)[number];
 
 const LIG_AYARI = "premium_rehber_ligler";
 
-/** Uygulamanın değil sunucunun saydığı olaylar (sözleşme 4a). */
-const SUNUCU_OLAYLARI = new Set(["REHBER_OKUNDU", "SORU_SORULDU", "UYELIK_BASLADI", "KUPON_YORUMLATILDI"]);
+/**
+ * Uygulamanın değil sunucunun saydığı olaylar (sözleşme 4a): api-1
+ * `PremiumOlcumDeposu`'nun kendi tablolarından saydıkları — V102 kupon,
+ * V104 koç, V112 akıştaki kupon, V114 kullanılan tadım hakkı (iade edilen
+ * hariç). Uygulamanın gönderdiği `KANCA_GORULDU` burada YOK.
+ */
+const SUNUCU_OLAYLARI = new Set([
+  "REHBER_OKUNDU",
+  "SORU_SORULDU",
+  "UYELIK_BASLADI",
+  "KUPON_YORUMLATILDI",
+  "KUPON_AKISTAN",
+  "KOC_YORUMLATILDI",
+  "TADIM_KULLANILDI",
+]);
 
 /** Gün gün grafiğin çizgileri; ad varsa huniden gelir. */
 const GRAFIK_OLAYLARI: { olay: string; renk: string; yedekAd: string }[] = [

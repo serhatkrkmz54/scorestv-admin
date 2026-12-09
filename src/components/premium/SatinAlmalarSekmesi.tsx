@@ -24,8 +24,21 @@ import { Kutu, okumaHatasi, sayi, tarih } from "./ortak";
  * bildirim adresine TEST ister (gelen bildirim defterde TEST satırı olur).
  * İkisi de gerekçe ister ve denetime `PREMIUM_ODEME_YONETILDI` olarak geçer.
  * İşlem kimliği, satın alma belirteci ve hesap anahtarı panele hiç gelmez.
+ *
+ * <p>V114: ödeme ayarlarının altında "Kancalar ve tadım hakkı" kartı (ücretsiz
+ * ekranlardaki kilitli Premium yüzeyleri ve haftalık tadım hakkı; ikisi de
+ * yalnız satın alma o kullanıcıya açıkken görünür).
  */
 const ODEME_AYARLARI = ["premium_satin_alma", "premium_satin_alma_test", "premium_urun_aylik", "premium_urun_yillik"];
+
+/**
+ * V114 (tadımlık Premium): ücretsiz ekranlardaki kilitli Premium kancaları ve
+ * haftalık tadım hakkı. Kipe bağlı oldukları için ödeme ayarlarının hemen
+ * altında: yalnız satın alma o kullanıcıya açıkken (ACIK ya da TEST'te deneme
+ * hesabı) görünür, KAPALI kipte hiçbir şey çizilmez. Ayarlar sekmesindeki
+ * satırların aynısı (aynı gerekçe ve denetim akışı).
+ */
+const KANCA_AYARLARI = ["premium_kanca_acik", "premium_tadim_acik", "premium_tadim_haftalik"];
 
 const BOYUT = 50;
 
@@ -144,6 +157,7 @@ export default function SatinAlmalarSekmesi() {
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <TeleskorAyarlarClient anahtarlar={ODEME_AYARLARI} baslik="Mağaza ödemesi" />
+      <TeleskorAyarlarClient anahtarlar={KANCA_AYARLARI} baslik="Kancalar ve tadım hakkı" />
 
       {hata && <div className="alert alert-error">{hata}</div>}
       {bilgi && <div className="alert alert-success">{bilgi}</div>}
