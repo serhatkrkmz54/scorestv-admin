@@ -78,6 +78,18 @@ export function ligListesi(metin: string | null | undefined): number[] {
   return l;
 }
 
+/**
+ * Kutu ızgarasının sınıfı: geniş ekranda tek kutuluk sıra kalmasın. 4'e
+ * bölünen sayı dörtlü (varsayılan), 3'e bölünen üçlü, 5'e bölünen ya da 5'le
+ * bölümünden 3-4 artan beşli (13 → 5 + 5 + 3), gerisi dörtlü (11 → 4 + 4 + 3).
+ */
+export function kutuSinifi(n: number): string {
+  if (n % 4 === 0) return "";
+  if (n % 3 === 0) return " uc-sutun";
+  if (n % 5 === 0 || n % 5 >= 3) return " bes-sutun";
+  return "";
+}
+
 export function Kutu({ baslik, deger, ipucu }: { baslik: string; deger: string | number; ipucu?: string }) {
   return (
     <div className="stat-card">

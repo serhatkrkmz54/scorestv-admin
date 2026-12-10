@@ -134,6 +134,8 @@ export const OLAY_TR: Record<string, string> = {
   PREMIUM_ANKET_YONETILDI: "Premium anketine yönetici işlemi",
   PREMIUM_ODEME_DOGRULANDI: "Premium mağaza aboneliği doğrulandı",
   PREMIUM_ODEME_YONETILDI: "Premium mağaza aboneliğine yönetici işlemi",
+  PREMIUM_CANLI_OZET_SILINDI: "Premium canlı özet silindi",
+  PREMIUM_MAC_ANALIZI_YONETILDI: "Premium maç analizi yönetildi",
 
   // Bakım
   AUDIT_LOG_PRUNED: "Eski kayıtlar silindi",
@@ -207,6 +209,8 @@ export const YONETICI_OLAYLARI = [
   "PREMIUM_ANKET_YONETILDI",
   "PREMIUM_ODEME_DOGRULANDI",
   "PREMIUM_ODEME_YONETILDI",
+  "PREMIUM_CANLI_OZET_SILINDI",
+  "PREMIUM_MAC_ANALIZI_YONETILDI",
   "BILDIRIM_UZLASTIRILDI",
   "SAYAC_SIFIRLANDI",
   "AUDIT_LOG_VIEWED",

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { apiPremiumBildirimler } from "@/lib/api-client";
 import type { PremiumBildirimDefteri, PremiumBildirimTuru } from "@/lib/types";
 import TeleskorAyarlarClient from "../TeleskorAyarlarClient";
-import { Kutu, okumaHatasi, sayi, tarih } from "./ortak";
+import { Kutu, kutuSinifi, okumaHatasi, sayi, tarih } from "./ortak";
 
 /**
  * FAVORİ TAKIM BİLDİRİMLERİ DEFTERİ (api-1 V105, `GET /admin/premium/bildirimler`; salt okuma).
@@ -12,7 +12,9 @@ import { Kutu, okumaHatasi, sayi, tarih } from "./ortak";
  * <p>Tepede özelliğin panel ayarları; sayaçlar (kaydolan hesap ve tür tür
  * açık olanlar, son 24 saat ve 30 gün tür tür gönderilen), altında gönderilen
  * bildirimler en yeni önce, türe göre süzülür. Bildirim YALNIZ uygulamanın
- * 1.0.106+ sürümünün kaydettirdiği hesaba gider.
+ * 1.0.106+ sürümünün kaydettirdiği hesaba gider. V115: "Maç analizi hazır"
+ * (MAC_ANALIZI) — yalnız 1.0.123+ uygulamanın tanıdığını bildirdiği hesaba;
+ * eski api-1'de tür ve sayacı yok (kutu ve süzgeç düğmesi çizilmez).
  */
 const BOYUT = 50;
 
@@ -20,9 +22,10 @@ const TUR_ADI: Record<PremiumBildirimTuru, string> = {
   REHBER: "Rehber hazır",
   KADRO: "Kilit oyuncu ilk 11'de yok",
   OLASILIK: "Kazanma olasılığı değişti",
+  MAC_ANALIZI: "Maç analizi hazır",
 };
 
-const TURLER: PremiumBildirimTuru[] = ["REHBER", "KADRO", "OLASILIK"];
+const TURLER: PremiumBildirimTuru[] = ["REHBER", "KADRO", "OLASILIK", "MAC_ANALIZI"];
 
 const AYARLAR = [
   "premium_bildirim_acik",
@@ -31,6 +34,7 @@ const AYARLAR = [
   "premium_bildirim_olasilik",
   "premium_bildirim_olasilik_esik",
   "premium_bildirim_olasilik_mac",
+  "premium_bildirim_mac_analizi",
 ];
 
 export default function BildirimlerSekmesi() {
@@ -62,19 +66,23 @@ export default function BildirimlerSekmesi() {
 
   const d = veri?.d ?? null;
   const bayat = !!veri && veri.anahtar !== anahtar;
+  // Sunucunun saydığı türler (V115 öncesinde MAC_ANALIZI yok); yanıt yokken hepsi.
+  const turler = d ? TURLER.filter((t) => t in d.son24Saat) : TURLER;
+  const macAnaliziKayitli = d?.kayitli.macAnalizi;
+  const kutuSayisi = 1 + turler.length + (macAnaliziKayitli != null ? 1 : 0);
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <TeleskorAyarlarClient anahtarlar={AYARLAR} baslik="Favori takım bildirimleri" />
       {hata && <div className="alert alert-error">{hata}</div>}
       {d && (
-        <div className="stat-grid">
+        <div className={`stat-grid${kutuSinifi(kutuSayisi)}`}>
           <Kutu
             baslik="Kayıtlı hesap"
             deger={sayi(d.kayitli.toplam)}
             ipucu={`rehber ${sayi(d.kayitli.rehber)} · kadro ${sayi(d.kayitli.kadro)} · olasılık ${sayi(d.kayitli.olasilik)} açık`}
           />
-          {TURLER.map((t) => (
+          {turler.map((t) => (
             <Kutu
               key={t}
               baslik={TUR_ADI[t]}
@@ -82,6 +90,13 @@ export default function BildirimlerSekmesi() {
               ipucu={`son 24 saat · 30 günde ${sayi(d.son30Gun[t] ?? 0)}`}
             />
           ))}
+          {macAnaliziKayitli != null && (
+            <Kutu
+              baslik="Maç analizi bildirimi açık"
+              deger={sayi(macAnaliziKayitli)}
+              ipucu="1.0.123 ve sonrası uygulamada tanıyan ve açık tutan hesap"
+            />
+          )}
         </div>
       )}
       {d && !d.durum.acik && (
@@ -94,7 +109,7 @@ export default function BildirimlerSekmesi() {
             Gönderilen bildirimler
           </div>
           <div style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
-            {([null, ...TURLER] as (PremiumBildirimTuru | null)[]).map((t) => (
+            {([null, ...turler] as (PremiumBildirimTuru | null)[]).map((t) => (
               <button
                 key={t ?? "hepsi"}
                 className={`btn btn-sm ${tur === t ? "btn-primary" : "btn-ghost"}`}

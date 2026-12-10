@@ -18,6 +18,8 @@ import {
   apiPremiumKocYorumuSil,
   apiPremiumKarsilastirmaYorumlari,
   apiPremiumKarsilastirmaYorumuSil,
+  apiPremiumCanliOzetler,
+  apiPremiumCanliOzetSil,
 } from "@/lib/api-client";
 import type {
   PremiumKarneDonemi,
@@ -35,6 +37,8 @@ import type {
   TeleskorUserSummary,
   PremiumKocYorumu,
   PremiumKarsilastirmaYorumu,
+  PremiumCanliOzet,
+  PremiumCanliOzetDefteri,
 } from "@/lib/types";
 import TeleskorOnayModal from "./TeleskorOnayModal";
 import { useEscIleKapat } from "@/lib/esc-kapat";
@@ -48,9 +52,10 @@ import BildirimlerSekmesi from "./premium/BildirimlerSekmesi";
 import YarismaSekmesi from "./premium/YarismaSekmesi";
 import AnketlerSekmesi from "./premium/AnketlerSekmesi";
 import ErkenErisimSekmesi from "./premium/ErkenErisimSekmesi";
+import MacAnalizleriSekmesi from "./premium/MacAnalizleriSekmesi";
 import DosyalarSekmesi, { DosyaHazirlatModal, IstihbaratBolumu, hazirlatMesaji } from "./premium/DosyalarSekmesi";
 import KalibrasyonSekmesi, { OlasilikSiniriNotu, RehberIsabetTablosu } from "./premium/KalibrasyonSekmesi";
-import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./premium/ortak";
+import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, kutuSinifi, sayi, tarih } from "./premium/ortak";
 
 /**
  * TELE SKOR PREMIUM — panelin tek sayfası (api-1 V97; Serhat: "şimdilik bir
@@ -67,6 +72,8 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./pre
  * atılanlar, bulgu gizleme, elle hazırlatma) · Sorular (V99 "Bu maça sor") ·
  * Kupon yorumları (V102 "Kuponumu yorumla": ayaklar, toplam, yorum, silme) ·
  * Koç yorumları (V104) ve Karşılaştırma yorumları (V106): ortak defter, silme ·
+ * Canlı özetler (V115 "Ne kaçırdım?" yapay zekâ özeti: aynı defter, maçla süzme, silme) ·
+ * Maç analizleri (V115 maç sonu analizi: sayaçlar, süzgeç, ayrıntı, gizle / göster, yeniden ya da maç kimliğiyle üret) ·
  * Bildirimler (V105 favori takım bildirimleri, salt okuma) · Haftalık yarışma
  * (V107: sıralama, kazananlar, elle ödeme) · Anketler (V109: yaz, yayımla, kapat, sonuç, yorumlar) · Erken
  * erişim (yalnız Premium'a açık özellikler) · Maç seç (herhangi bir maç için elle üretim; V100 iki takımın dosyası) ·
@@ -86,6 +93,8 @@ type Sekme =
   | "kuponlar"
   | "koc"
   | "karsilastirma"
+  | "canliOzet"
+  | "macAnalizi"
   | "bildirimler"
   | "yarisma"
   | "anketler"
@@ -105,6 +114,8 @@ const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "kuponlar", ad: "Kupon yorumları" },
   { kod: "koc", ad: "Koç yorumları" },
   { kod: "karsilastirma", ad: "Karşılaştırma yorumları" },
+  { kod: "canliOzet", ad: "Canlı özetler" },
+  { kod: "macAnalizi", ad: "Maç analizleri" },
   { kod: "bildirimler", ad: "Bildirimler" },
   { kod: "yarisma", ad: "Haftalık yarışma" },
   { kod: "anketler", ad: "Anketler" },
@@ -156,6 +167,64 @@ const KARSILASTIRMA_DEFTERI: YorumDefteriAyari<PremiumKarsilastirmaYorumu> = {
   ),
   tanim: (y) => `${y.aAd ?? y.a} - ${y.bAd ?? y.b}`,
   bos: "Henüz karşılaştırma yorumu yok.",
+};
+
+/**
+ * V115: "Ne kaçırdım?" canlı yapay zekâ özeti — maç + an (skor, kırmızı kart,
+ * 15 dakikalık dilim, VAR iptali) başına tek satır; kişiye bağlı değil.
+ */
+const CANLI_OZET_DEFTERI: YorumDefteriAyari<PremiumCanliOzet, PremiumCanliOzetDefteri> = {
+  baslik: "Canlı özetler",
+  surum: "V115",
+  ayarBasligi: "Ne kaçırdım? yapay zekâ özeti",
+  ayarlar: [
+    "premium_canli_ozet_acik",
+    "premium_canli_ozet_ligler",
+    "premium_canli_ozet_gunluk_tavan",
+    "premium_canli_ozet_kisi_gunluk",
+    "premium_canli_model",
+  ],
+  aciklama:
+    "Canlı maçta Premium üyenin açtığı maçın o ana kadarki özeti. Aynı skor, kırmızı kart ve 15 dakikalık dilimde " +
+    "herkes aynı metni okur; hata alan özetin hakkı günlük tavana geri döner.",
+  getir: apiPremiumCanliOzetler,
+  sil: apiPremiumCanliOzetSil,
+  konu: (y) => (
+    <span>
+      {y.macAdi ?? `Maç #${y.macId}`} · {y.skor ?? "?"} · {y.zamanEtiketi ?? "?"}{" "}
+      <span className="muted" title="Özetin imzası: skor | kırmızı kart | devre ve 15 dakikalık dilim | VAR iptali">
+        {y.imza}
+      </span>
+    </span>
+  ),
+  kim: (y) => <span className="muted">Maç #{y.macId}</span>,
+  tanim: (y) => `${y.macAdi ?? `Maç #${y.macId}`}, ${y.zamanEtiketi ?? y.imza}`,
+  bos: "Henüz canlı özet yok.",
+  birim: { ad: "özet", iyelik: "özeti" },
+  ust: (s) =>
+    s.bugun ? (
+      <span data-canli-ozet-bugun>
+        Bugün:{" "}
+        <b>
+          {sayi(s.bugun.uretilen)} / {sayi(s.bugun.tavan)}
+        </b>{" "}
+        · {sayi(s.bugun.hata)} hata
+      </span>
+    ) : null,
+  ayrinti: (y) => (
+    <div className="muted" style={{ fontSize: 12 }}>
+      {y.model ?? "model —"}
+      {y.girdiToken != null ? ` · ${sayi(y.girdiToken)} / ${sayi(y.ciktiToken ?? 0)} token` : ""}
+      {y.sureMs != null ? ` · ${(y.sureMs / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} sn` : ""}
+      {y.ligId != null ? ` · lig ${y.ligId}` : ""} · imza <code>{y.imza}</code>
+    </div>
+  ),
+  hataIadesi: "Ortak günlük tavandaki hak geri verildi (üyenin kişi başı sayacı iade edilmez).",
+  silUyarisi: (y) =>
+    `#${y.id} (${y.macAdi ?? `Maç #${y.macId}`}, ${y.zamanEtiketi ?? y.imza}): özet kalıcı olarak silinir; aynı an ` +
+    "(skor, kırmızı kart, 15 dakikalık dilim) bir sonraki istekte yeniden üretilebilir. Denetim kaydına işlem ve " +
+    "gerekçe yazılır; özet metni yazılmaz.",
+  macSuzgeci: true,
 };
 
 function saat(iso: string): string {
@@ -236,7 +305,8 @@ export default function TeleskorPremiumClient() {
           <div className="muted" style={{ fontSize: 13 }}>
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
             takım dosyaları, maliyet, tutma karnesi, okunma ölçümü, &quot;Bu maça sor&quot; soruları ve &quot;Kuponumu
-            yorumla&quot;, koç ve karşılaştırma yorumları, favori takım bildirimleri, haftalık tahmin yarışması, anketler, erken erişim,
+            yorumla&quot;, koç ve karşılaştırma yorumları, &quot;Ne kaçırdım?&quot; canlı özetleri, maç sonu analizleri,
+            favori takım bildirimleri, haftalık tahmin yarışması, anketler, erken erişim,
             ücretsiz ekranlardaki kancalar ve ücretsiz hak. Her
             değişiklik gerekçe
             ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
@@ -269,6 +339,8 @@ export default function TeleskorPremiumClient() {
       {sekme === "kuponlar" && <KuponYorumlariSekmesi />}
       {sekme === "koc" && <YorumDefteriSekmesi ayar={KOC_DEFTERI} />}
       {sekme === "karsilastirma" && <YorumDefteriSekmesi ayar={KARSILASTIRMA_DEFTERI} />}
+      {sekme === "canliOzet" && <YorumDefteriSekmesi ayar={CANLI_OZET_DEFTERI} />}
+      {sekme === "macAnalizi" && <MacAnalizleriSekmesi />}
       {sekme === "bildirimler" && <BildirimlerSekmesi />}
       {sekme === "yarisma" && <YarismaSekmesi />}
       {sekme === "anketler" && <AnketlerSekmesi />}
@@ -286,6 +358,8 @@ export default function TeleskorPremiumClient() {
             tavan) ayarları da bu grupta.
             {" Ücretsiz ekranlardaki kilitli Premium kancaları ve haftalık ücretsiz hak yalnız satın alma o kullanıcıya " +
               "açıkken görünür (Satın almalar sekmesinde ödeme kipiyle birlikte de)."}
+            {" Ne kaçırdım? ligleri boşken bütün liglerde çalışır; maç analizi ligleri boşken yalnız Premium üyelerin " +
+              "favorileri analiz edilir (ikisinin modeli ayrı ayar; Canlı özetler ve Maç analizleri sekmelerinde de)."}
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>
@@ -364,11 +438,15 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
   const dosyaKirilimi = o.gunluk.some((g) => g.maliyetDosya != null);
   // V102: kupon yorumu maliyeti (eski sunucuda alan yok, sütun çizilmez).
   const kuponKirilimi = o.gunluk.some((g) => g.maliyetKupon != null);
-  // Dokuz kutu dört sütunda tek kutuluk sıra bırakır: üçerli; on kutu beşerli.
-  // On bir kutu (V114 tadım kutusuyla) dört sütunda 4 + 4 + 3: varsayılan.
+  // V115: canlı özet ve maç analizi maliyeti (eski sunucuda alan yok, sütun çizilmez).
+  const canliKirilimi = o.gunluk.some((g) => g.maliyetCanliOzet != null || g.maliyetMacAnalizi != null);
+  // Kutu sayısı (sürüme göre 6-13): tek kutuluk sıra kalmasın (9 üçerli, 10 ve 13 beşerli, 11 dörtlü).
   const kutuSayisi =
-    6 + [s.bugunSoru, s.bugunYorum, s.bugunDosya, s.bugunKupon, s.bugunTadim].filter((x) => x != null).length;
-  const kutuSinifi = kutuSayisi === 9 ? " uc-sutun" : kutuSayisi === 10 ? " bes-sutun" : "";
+    6 +
+    [s.bugunSoru, s.bugunYorum, s.bugunDosya, s.bugunKupon, s.bugunTadim, s.bugunCanliOzet, s.bugunMacAnalizi].filter(
+      (x) => x != null,
+    ).length;
+  const kutuIzgarasi = kutuSinifi(kutuSayisi);
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <div className="card card-pad" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -409,7 +487,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         </div>
       )}
 
-      <div className={`stat-grid${kutuSinifi}`}>
+      <div className={`stat-grid${kutuIzgarasi}`}>
         <Kutu baslik="Aktif üye" deger={s.aktifUye} ipucu={`toplam kayıt ${s.toplamUye}`} />
         <Kutu baslik="Yaklaşan rehber" deger={s.yaklasan} ipucu={`${s.gizli} gizli · ${s.hata} hata`} />
         <Kutu baslik="Bugün üretilen" deger={`${s.bugunUretilen} / ${a.gunlukTavan}`} ipucu={`${s.bugunHata} başarısız deneme`} />
@@ -434,6 +512,16 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
             deger={sayi(s.bugunTadim)}
             ipucu="kullanılan haftalık ücretsiz hak: rehber + kupon (iade edilen hariç, Türkiye günü)"
           />
+        )}
+        {s.bugunCanliOzet != null && (
+          <Kutu
+            baslik="Bugün canlı özet"
+            deger={sayi(s.bugunCanliOzet)}
+            ipucu="Ne kaçırdım? yapay zekâ özeti, Türkiye günü"
+          />
+        )}
+        {s.bugunMacAnalizi != null && (
+          <Kutu baslik="Bugün maç analizi" deger={sayi(s.bugunMacAnalizi)} ipucu="kesin biten maçlar" />
         )}
       </div>
 
@@ -500,6 +588,12 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
                   )}
                   {dosyaKirilimi && <th style={{ textAlign: "right" }}>Dosya</th>}
                   {kuponKirilimi && <th style={{ textAlign: "right" }}>Kupon</th>}
+                  {canliKirilimi && (
+                    <>
+                      <th style={{ textAlign: "right" }}>Canlı özet</th>
+                      <th style={{ textAlign: "right" }}>Maç analizi</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -519,6 +613,12 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
                     )}
                     {dosyaKirilimi && <td style={{ textAlign: "right" }}>{dolar(g.maliyetDosya, 3)}</td>}
                     {kuponKirilimi && <td style={{ textAlign: "right" }}>{dolar(g.maliyetKupon, 3)}</td>}
+                    {canliKirilimi && (
+                      <>
+                        <td style={{ textAlign: "right" }}>{dolar(g.maliyetCanliOzet, 3)}</td>
+                        <td style={{ textAlign: "right" }}>{dolar(g.maliyetMacAnalizi, 3)}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -529,7 +629,8 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
           <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
             Maliyet kırılımı: rehber üretimi · devre arası ve maç sonu yorumu · &quot;Bu maça sor&quot; cevabı
             {dosyaKirilimi ? " · takım dosyası (istihbarat)" : ""}
-            {kuponKirilimi ? " · kupon yorumu" : ""}.
+            {kuponKirilimi ? " · kupon yorumu" : ""}
+            {canliKirilimi ? " · Ne kaçırdım? canlı özeti · maç sonu analizi" : ""}.
           </div>
         )}
       </div>
@@ -1077,6 +1178,18 @@ const ISLEM_METNI: Record<Islem["tur"], { baslik: string; uyari: string; onay: s
   },
 };
 
+/** V115: rehber ayrıntısının üretim geçmişindeki defter türü. */
+const URETIM_TURU: Record<string, string> = {
+  REHBER: "Rehber",
+  DEVRE: "Devre arası",
+  MAC_SONU: "Maç sonu",
+  SORU: "Soru",
+  DOSYA: "Takım dosyası",
+  KUPON: "Kupon",
+  KOC: "Koç",
+  KARSILASTIRMA: "Karşılaştırma",
+};
+
 /** Devre arası ya da maç sonu yorumu — metin rehberinkiyle aynı kutuda. */
 function YorumBolumu({ baslik, y, bos }: { baslik: string; y?: PremiumYorum | null; bos: string }) {
   return (
@@ -1182,6 +1295,8 @@ function RehberDetayi({
   const ol = o?.olasiliklar ?? {};
   const basladi = !!d && simdi > 0 && new Date(d.baslama).getTime() <= simdi;
   const okuma = d?.okuma && typeof d.okuma === "object" ? d.okuma : null;
+  // V115: defterin türü (eski api-1'de alan yok, sütun çizilmez).
+  const turSutunu = !!d && d.uretimler.some((u) => u.tur != null);
   return (
     <div ref={pencere} className="modal-overlay" onClick={onKapat}>
       <div className="modal" style={{ maxWidth: 920 }} onClick={(e) => e.stopPropagation()}>
@@ -1332,6 +1447,7 @@ function RehberDetayi({
                       <thead>
                         <tr>
                           <th>Zaman</th>
+                          {turSutunu && <th>Tür</th>}
                           <th>Sebep</th>
                           <th>Sonuç</th>
                           <th>Model</th>
@@ -1345,6 +1461,7 @@ function RehberDetayi({
                         {d.uretimler.map((u, i) => (
                           <tr key={i}>
                             <td>{tarih(u.zaman)}</td>
+                            {turSutunu && <td>{u.tur ? (URETIM_TURU[u.tur] ?? u.tur) : "—"}</td>}
                             <td>
                               {u.sebep}
                               {u.isteyen ? <div className="cell-sub">@{u.isteyen}</div> : null}

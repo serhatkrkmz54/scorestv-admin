@@ -2262,6 +2262,10 @@ export interface PremiumOzet {
      * iade edilen kupon tadımı sayılmaz; eski sunucuda yok).
      */
     bugunTadim?: number;
+    /** V115: bugün yazılan "Ne kaçırdım?" canlı yapay zekâ özeti (Türkiye günü; eski sunucuda yok). */
+    bugunCanliOzet?: number;
+    /** V115: bugün yazılan maç sonu analizi (kesin biten maçlar; eski sunucuda yok). */
+    bugunMacAnalizi?: number;
   };
   gunluk: {
     gun: string;
@@ -2277,6 +2281,9 @@ export interface PremiumOzet {
     maliyetDosya?: number;
     /** V102: kupon yorumlarının maliyeti (eski sunucuda yok). */
     maliyetKupon?: number;
+    /** V115: canlı özet ve maç analizi maliyeti (eski sunucuda yok; `maliyet` ikisini zaten içeriyor). */
+    maliyetCanliOzet?: number;
+    maliyetMacAnalizi?: number;
   }[];
   karne: { son30?: PremiumKarneDonemi; tum?: PremiumKarneDonemi };
   /** Katman 4: yapay zekânın olasılığı istatistik modelinden en çok kaç puan ayrılabilir (eski sunucuda yok). */
@@ -2388,6 +2395,11 @@ export interface PremiumRehberSayfasi {
 }
 
 export interface PremiumUretimKaydi {
+  /**
+   * V115: defterin türü (REHBER, DEVRE, MAC_SONU, SORU…). Rehber ayrıntısında
+   * canlı özet ve maç analizi satırları yok (kendi sekmelerinde). Eski sunucuda alan yok.
+   */
+  tur?: string | null;
   zaman: string;
   sebep: string;
   basarili: boolean;
@@ -2467,6 +2479,13 @@ export interface PremiumOlcumLig {
   maliyet: number;
   /** Okuma yoksa sunucu null ya da hiç göndermeyebilir. */
   okumaBasinaMaliyet?: number | null;
+  /**
+   * Dönemde maçı BAŞLAMIŞ içerikli rehber (api-1 10 Ara; eski api-1'de yok). `rehber − basladiRehber` =
+   * yaklaşan maçların rehberleri — henüz okunmamaları olağan, "okunmuyor" işaretine girmez.
+   */
+  basladiRehber?: number | null;
+  /** `basladiRehber`'den okunan (aynı sürüm; eski api-1'de yok). */
+  okunanBasladi?: number | null;
 }
 
 export interface PremiumOkunmayanRehber {
@@ -2500,6 +2519,9 @@ export interface PremiumOlcum {
     dosya?: PremiumYorumOlcumu;
     /** V102: "Kuponumu yorumla" yorumları (eski sunucuda yok). */
     kupon?: PremiumYorumOlcumu;
+    /** V115: "Ne kaçırdım?" canlı özeti ve maç sonu analizi (eski sunucuda yok). */
+    canliOzet?: PremiumYorumOlcumu;
+    macAnalizi?: PremiumYorumOlcumu;
   };
 }
 
@@ -2610,10 +2632,13 @@ export interface PremiumKuponYorumu {
   cevaplandi?: string | null;
 }
 
-/** V104 koç / V106 karşılaştırma yorumlarının ortak alanları (panel defteri). */
+/**
+ * V104 koç / V106 karşılaştırma yorumlarının ve V115 canlı özetlerin ortak
+ * alanları (panel defteri). Canlı özet kullanıcıya bağlı değil: `userId` yok.
+ */
 export interface PremiumYorumOrtak {
   id: number;
-  userId: number;
+  userId?: number | null;
   kullaniciAdi?: string | null;
   yorum?: string | null;
   durum: "BEKLIYOR" | "ISLENIYOR" | "CEVAPLANDI" | "HATA" | string;
@@ -2653,7 +2678,7 @@ export interface PremiumKarsilastirmaYorumu extends PremiumYorumOrtak {
   bAd?: string | null;
 }
 
-export type PremiumBildirimTuru = "REHBER" | "KADRO" | "OLASILIK";
+export type PremiumBildirimTuru = "REHBER" | "KADRO" | "OLASILIK" | "MAC_ANALIZI";
 
 /** V105: favori takım bildirimleri defteri. */
 export interface PremiumBildirimDefteri {
@@ -2665,9 +2690,11 @@ export interface PremiumBildirimDefteri {
     esik: number;
     macBasina: number;
   };
-  kayitli: { toplam: number; rehber: number; kadro: number; olasilik: number };
-  son24Saat: Record<PremiumBildirimTuru, number>;
-  son30Gun: Record<PremiumBildirimTuru, number>;
+  /** V115: `macAnalizi` = maç analizi bildirimini tanıyan (1.0.123+) ve açık tutan hesap (eski sunucuda yok). */
+  kayitli: { toplam: number; rehber: number; kadro: number; olasilik: number; macAnalizi?: number };
+  /** V115 öncesi sunucuda MAC_ANALIZI anahtarı yok. */
+  son24Saat: Partial<Record<PremiumBildirimTuru, number>>;
+  son30Gun: Partial<Record<PremiumBildirimTuru, number>>;
   sayfa: number;
   boyut: number;
   bildirimler: {
@@ -3204,4 +3231,208 @@ export interface PremiumSatinAlmaYenileSonucu {
   durum: PremiumAbonelikDurumu;
   erisimBitis?: string | null;
   otomatikYenileme: boolean;
+}
+
+// ---- "Ne kaçırdım?" canlı özeti ve maç sonu analizi (V115) ----
+
+/**
+ * V115: canlı yapay zekâ özeti (`GET /admin/premium/canli-ozetler`). Maç +
+ * imza (skor, kırmızı kart, 15 dakikalık dilim, VAR iptali) başına TEK satır,
+ * herkes aynı metni okur; kullanıcıya bağlı değil (`userId` yok). Defterin
+ * ortak alanları (`yorum`, `zaman`, `cevaplandi`) panelin diğer defterleriyle aynı.
+ */
+export interface PremiumCanliOzet extends PremiumYorumOrtak {
+  macId: number;
+  macAdi?: string | null;
+  ligId?: number | null;
+  imza: string;
+  /** "67. dakika itibarıyla", "Devre arası itibarıyla" … */
+  zamanEtiketi?: string | null;
+  skor?: string | null;
+  durum: "BEKLIYOR" | "ISLENIYOR" | "HAZIR" | "HATA" | string;
+  model?: string | null;
+  girdiToken?: number | null;
+  ciktiToken?: number | null;
+  sureMs?: number | null;
+}
+
+export interface PremiumCanliOzetDefteri extends PremiumYorumDefteri<PremiumCanliOzet> {
+  /** Türkiye günü: yazılan, hata alan, ortak günlük tavan. */
+  bugun?: { uretilen: number; hata: number; tavan: number };
+}
+
+export type PremiumMacAnaliziDurumu = "BEKLIYOR" | "ISLENIYOR" | "HAZIR" | "HATA" | "VERISIZ" | "HEDEF_DEGIL";
+export type PremiumMacAnaliziSuzgeci = "TUMU" | "HAZIR" | "HATA" | "BEKLIYOR" | "VERISIZ" | "HEDEF_DEGIL" | "GIZLI";
+
+/** V115: maç sonu analizinin panel satırı (liste ve ayrıntı aynı biçim). */
+export interface PremiumMacAnaliziSatiri {
+  macId: number;
+  /** "Ev - Dep" */
+  mac?: string | null;
+  lig?: string | null;
+  ligId?: number | null;
+  baslama?: string | null;
+  /** Neden üretildi: lig listesi, favori takım, favori oyuncu, panelden. */
+  sebep: "LIG" | "TAKIM" | "OYUNCU" | "ELLE" | string;
+  durum: PremiumMacAnaliziDurumu | string;
+  gizli: boolean;
+  /** Panelden yeniden üretim istendi; HAZIR içerik yenisi yazılana kadar kalır. */
+  yeniden: boolean;
+  deneme: number;
+  hata?: string | null;
+  uretildi?: string | null;
+  /** Tek seferlik "ikinci bakış" (oyuncu puanları sonradan geldiyse) yapıldı. */
+  tazelendi?: string | null;
+  toplamMaliyet?: number | null;
+  bildirimZamani?: string | null;
+  bildirimSayisi?: number | null;
+  kirilma?: number | null;
+  degisiklik?: number | null;
+  oyuncu?: number | null;
+  /** KAYIT (dakika dakika istatistik) | ANLATIM | … */
+  kaynak?: string | null;
+}
+
+export interface PremiumMacAnaliziListesi {
+  toplam: number;
+  sayfa: number;
+  boyut: number;
+  sayilar: {
+    bugunAcilan: number;
+    bugunHazir: number;
+    bugunHata: number;
+    tavan: number;
+    hazir: number;
+    hata: number;
+    gizli: number;
+    verisiz: number;
+    hedefDegil: number;
+  };
+  satirlar: PremiumMacAnaliziSatiri[];
+}
+
+/** Bir takımın bir pencerede istatistiği (kırılma anının öncesi / sonrası). */
+export interface PremiumAnalizPenceresi {
+  sut?: number;
+  isabetliSut?: number;
+  tehlikeliAtak?: number;
+  korner?: number;
+  xg?: number;
+  baski?: number;
+  baskiPayi?: number;
+}
+
+/** Metni olmayan maddede `metinKaynagi: "KOD"` (başlık kodun, cümle yok). */
+export interface PremiumAnalizKirilma {
+  no: number;
+  /** GOL | KIRMIZI | DEGISIKLIK | BASKI | VAR … */
+  tur: string;
+  dakika?: string | null;
+  dakikaSayi?: number | null;
+  uzatma?: number | null;
+  devre?: number | null;
+  olayTarafi?: "EV" | "DEP" | string | null;
+  lehine?: "EV" | "DEP" | string | null;
+  etki?: number | null;
+  kisiler?: { rol: string; oyuncuId?: number | null; ad?: string | null }[];
+  pencereDk?: number | null;
+  once?: { ev?: PremiumAnalizPenceresi; dep?: PremiumAnalizPenceresi; baski?: number; baskiPayi?: number } | null;
+  sonra?: { ev?: PremiumAnalizPenceresi; dep?: PremiumAnalizPenceresi; baski?: number; baskiPayi?: number } | null;
+  baslik?: string | null;
+  cumle?: string | null;
+  metinKaynagi?: "KOD" | string | null;
+}
+
+export interface PremiumAnalizDegisiklik {
+  no: number;
+  tur: string;
+  dakika?: string | null;
+  dakikaSayi?: number | null;
+  degisenler?: {
+    giren?: { oyuncuId?: number | null; ad?: string | null; puan?: number | null } | null;
+    cikan?: { oyuncuId?: number | null; ad?: string | null; puan?: number | null } | null;
+  }[];
+  kisi?: { oyuncuId?: number | null; ad?: string | null } | null;
+  pencereDk?: number | null;
+  once?: PremiumAnalizPenceresi | null;
+  sonra?: PremiumAnalizPenceresi | null;
+  fark?: PremiumAnalizPenceresi | null;
+  /** OLUMLU | OLUMSUZ | NOTR */
+  sonuc?: string | null;
+  cumle?: string | null;
+  metinKaynagi?: "KOD" | string | null;
+}
+
+export interface PremiumAnalizTakimKarnesi {
+  teknikDirektor?: string | null;
+  ozet?: { sayi: number; olumlu: number; olumsuz: number; notr: number } | null;
+  kalemler?: PremiumAnalizDegisiklik[];
+}
+
+export interface PremiumAnalizOyuncu {
+  no: number;
+  oyuncuId?: number | null;
+  ad?: string | null;
+  foto?: string | null;
+  takim?: "EV" | "DEP" | string | null;
+  takimId?: number | null;
+  puan?: number | null;
+  dakika?: number | null;
+  sezonOrtalamasi?: number | null;
+  fark?: number | null;
+  kalemler?: { kod: string; ad: string; mac: number; beklenen?: number | null }[];
+  yuzdelik?: { kod: string; ad: string; yuzdelik: number } | null;
+  cumle?: string | null;
+  metinKaynagi?: "KOD" | string | null;
+}
+
+/** V115: maç sonu analizinin gövdesi (uygulamanın gördüğü + panelde `metinKaynagi`). Boş bölüm yazılmaz. */
+export interface PremiumMacAnalizi {
+  macId: number;
+  durum?: string;
+  uretildi?: string | null;
+  baslik?: string | null;
+  ozet?: string | null;
+  kunye?: {
+    ev?: { id?: number; ad?: string; logo?: string } | null;
+    dep?: { id?: number; ad?: string; logo?: string } | null;
+    lig?: { id?: number; ad?: string; logo?: string } | null;
+    skor?: {
+      ev?: number;
+      dep?: number;
+      ilkYariEv?: number;
+      ilkYariDep?: number;
+      penaltiEv?: number;
+      penaltiDep?: number;
+    } | null;
+    skorMetni?: string | null;
+    penaltiMetni?: string | null;
+    baslama?: string | null;
+  } | null;
+  kapsam?: { kaynak?: string | null; momentum?: boolean; oyuncu?: boolean } | null;
+  kirilmalar?: PremiumAnalizKirilma[];
+  degisiklikler?: { ev?: PremiumAnalizTakimKarnesi | null; dep?: PremiumAnalizTakimKarnesi | null } | null;
+  oyuncular?: { oneCikan?: PremiumAnalizOyuncu[]; beklentininAltinda?: PremiumAnalizOyuncu[] } | null;
+}
+
+/** Maç analizinin üretim defteri satırı (`premium_rehber_uretim`, tür MAC_ANALIZI). */
+export interface PremiumMacAnaliziDefterSatiri {
+  zaman: string;
+  basarili: boolean;
+  /** LIG | TAKIM | OYUNCU | ELLE | TAZELEME */
+  sebep?: string | null;
+  model?: string | null;
+  girdiToken?: number | null;
+  ciktiToken?: number | null;
+  maliyet?: number | null;
+  sureMs?: number | null;
+  hata?: string | null;
+  isteyen?: string | null;
+}
+
+export interface PremiumMacAnaliziDetayi {
+  satir: PremiumMacAnaliziSatiri;
+  /** Gizliye rağmen gelir; hiç üretilmediyse (bekliyor, verisiz, hedef dışı) yok. */
+  analiz?: PremiumMacAnalizi | null;
+  defter: PremiumMacAnaliziDefterSatiri[];
 }

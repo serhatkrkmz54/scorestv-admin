@@ -21,6 +21,8 @@ const SPORLAR = [
 /** Listedeki bir satır — düzenleme sırasında bellekte tutulan hâli. */
 type Satir = {
   saglayiciId: string;
+  /** Motorun lig kimliği (yalnız gösterim; saklanan değer `saglayiciId`). */
+  ligId: number | null;
   ad: string | null;
   logo: string | null;
   ulke: string | null;
@@ -32,6 +34,7 @@ type Satir = {
 function satiraCevir(l: OneCikanLig): Satir {
   return {
     saglayiciId: l.saglayiciId,
+    ligId: l.ligId ?? null,
     // Ad motorun katalogundan geliyor; çözülemeyen ligde panelin elinde
     // yalnız not kalıyor (o da yalnız panelden eklenen satırlarda var).
     ad: l.ad ?? l.adNotu ?? null,
@@ -221,6 +224,7 @@ export default function TeleskorOneCikanLiglerClient() {
       ...satirlar,
       {
         saglayiciId: s.saglayiciId,
+        ligId: s.ligId ?? null,
         ad: s.ad ?? null,
         logo: s.logo ?? null,
         ulke: s.ulke ?? null,
@@ -377,7 +381,8 @@ export default function TeleskorOneCikanLiglerClient() {
                     </div>
                     <div className="muted" style={{ fontSize: 11.5 }}>
                       {s.ulke ? `${s.ulke} · ` : ""}
-                      {s.saglayiciId}
+                      {s.ligId != null ? `lig kimliği #${s.ligId} · ` : ""}
+                      sağlayıcı {s.saglayiciId}
                     </div>
                   </div>
                   <button
@@ -421,6 +426,16 @@ export default function TeleskorOneCikanLiglerClient() {
               onChange={(e) => aramaDegisti(e.target.value)}
             />
           </div>
+          {spor === "FOOTBALL" && (
+            <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+              {/* Metin dizgi olarak: HTML varlıklı JSX metninde Next 16'nın
+                  SWC'si baştaki boşluğu yutuyor ("#sayıligin"). */}
+              Sonuçtaki <b>#sayı</b>
+              {
+                " ligin kimliğidir: Premium'un lig ayarlarına (Otomatik rehber ligleri, Ne kaçırdım? ligleri, Maç analizi ligleri) bu sayı yazılır. Öne çıkan listede saklanan değer ise sağlayıcı kimliğidir."
+              }
+            </div>
+          )}
           {araniyor && <div className="muted">Aranıyor…</div>}
           {!araniyor && arama.trim().length >= 2 && sonuclar.length === 0 && (
             <div className="muted">Sonuç yok.</div>
@@ -445,7 +460,17 @@ export default function TeleskorOneCikanLiglerClient() {
                   <Logo src={s.logo ?? null} ad={s.ad ?? null} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 13.5 }}>
-                      {s.ad ?? `#${s.ligId}`}
+                      {s.ad ?? "Adsız lig"}{" "}
+                      {/* MOTORUN KİMLİĞİ her sonuçta görünür: Premium'un lig
+                          ayarları (premium_*_ligler) bu sayıyı istiyor,
+                          sağlayıcı kimliğini değil. */}
+                      <span
+                        className="badge badge-draft"
+                        style={{ marginLeft: 4, fontWeight: 600 }}
+                        title="Lig kimliği: Premium lig ayarlarına bu sayı yazılır."
+                      >
+                        #{s.ligId}
+                      </span>
                     </div>
                     <div className="muted" style={{ fontSize: 11.5 }}>
                       {s.ulke ? `${s.ulke} · ` : ""}
@@ -453,7 +478,9 @@ export default function TeleskorOneCikanLiglerClient() {
                           sebebi burada yazıyor: saklanan değer o kimlik,
                           motorun iç kimliği veritabanı yeniden kurulunca
                           değişiyor. */}
-                      {s.saglayiciId ?? "sağlayıcı eşlemesi yok"}
+                      {s.saglayiciId
+                        ? `sağlayıcı ${s.saglayiciId}`
+                        : "sağlayıcı eşlemesi yok"}
                     </div>
                   </div>
                   <button

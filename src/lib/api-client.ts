@@ -21,6 +21,11 @@ import type {
   PremiumKarsilastirmaYorumu,
   PremiumBildirimTuru,
   PremiumBildirimDefteri,
+  PremiumCanliOzetDefteri,
+  PremiumMacAnaliziListesi,
+  PremiumMacAnaliziDetayi,
+  PremiumMacAnaliziSatiri,
+  PremiumMacAnaliziSuzgeci,
   PremiumYarismaHaftasi,
   PremiumAnket,
   PremiumAnketListesi,
@@ -1125,6 +1130,67 @@ export async function apiPremiumBildirimler(
   if (tur) p.set("tur", tur);
   const res = await fetch(`/api/teleskor/premium/bildirimler?${p}`, { cache: "no-store" });
   return parse<PremiumBildirimDefteri>(res);
+}
+
+/**
+ * V115: "Ne kaçırdım?" canlı yapay zekâ özetleri, en yeni önce; `macId` verilirse
+ * yalnız o maç. Eski api-1'de uç yok (404).
+ */
+export async function apiPremiumCanliOzetler(
+  sayfa: number,
+  boyut = 50,
+  macId?: number | null,
+): Promise<PremiumCanliOzetDefteri> {
+  const p = new URLSearchParams({ sayfa: String(sayfa), boyut: String(boyut) });
+  if (macId != null) p.set("macId", String(macId));
+  const res = await fetch(`/api/teleskor/premium/canli-ozetler?${p}`, { cache: "no-store" });
+  return parse<PremiumCanliOzetDefteri>(res);
+}
+
+/** V115: canlı özeti siler (204; aynı imza bir sonraki istekte yeniden üretilebilir; metin denetime girmez). */
+export async function apiPremiumCanliOzetSil(id: number, reason: string): Promise<void> {
+  const res = await fetch(`/api/teleskor/premium/canli-ozetler/${id}`, jsonInit("DELETE", { reason }));
+  await parse<unknown>(res);
+}
+
+/** V115: maç sonu analizleri — sayaçlar ve süzgeçli sayfa (eski api-1'de uç yok: 404). */
+export async function apiPremiumMacAnalizleri(
+  filtre: PremiumMacAnaliziSuzgeci,
+  sayfa: number,
+  boyut = 50,
+): Promise<PremiumMacAnaliziListesi> {
+  const p = new URLSearchParams({ filtre, sayfa: String(sayfa), boyut: String(boyut) });
+  const res = await fetch(`/api/teleskor/premium/mac-analizleri?${p}`, { cache: "no-store" });
+  return parse<PremiumMacAnaliziListesi>(res);
+}
+
+/** V115: bir maçın analizi (gizliye rağmen), satırı ve üretim defteri; analiz yoksa 404. */
+export async function apiPremiumMacAnalizi(macId: number): Promise<PremiumMacAnaliziDetayi> {
+  const res = await fetch(`/api/teleskor/premium/mac-analizleri/${macId}`, { cache: "no-store" });
+  return parse<PremiumMacAnaliziDetayi>(res);
+}
+
+/**
+ * V115: analizi şimdi (yeniden) üret — 202. HAZIR analizin içeriği yenisi yazılana
+ * kadar uygulamada kalır; hedef denetimi elle üretimde atlanır. Kesin bitmemiş,
+ * futbol olmayan ya da şu an üretilen maçta 409.
+ */
+export async function apiPremiumMacAnaliziUret(
+  macId: number,
+  reason: string,
+): Promise<{ kuyrukta: boolean; mesaj: string }> {
+  const res = await fetch(`/api/teleskor/premium/mac-analizleri/${macId}/uret`, jsonInit("POST", { reason }));
+  return parse<{ kuyrukta: boolean; mesaj: string }>(res);
+}
+
+/** V115: analizi gizle / yayına al (gizli analiz uygulamada yok, vitrinden düşer). Yanıt güncel satır. */
+export async function apiPremiumMacAnaliziGizle(
+  macId: number,
+  gizli: boolean,
+  reason: string,
+): Promise<PremiumMacAnaliziSatiri> {
+  const res = await fetch(`/api/teleskor/premium/mac-analizleri/${macId}/gizli`, jsonInit("PUT", { gizli, reason }));
+  return parse<PremiumMacAnaliziSatiri>(res);
 }
 
 /** V107: haftalık yarışmanın bir haftası (hafta = o haftanın herhangi bir günü, YYYY-MM-DD; boşsa bu hafta). */

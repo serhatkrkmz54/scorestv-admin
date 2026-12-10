@@ -7,13 +7,15 @@ import TeleskorAyarlarClient from "../TeleskorAyarlarClient";
 import { MetinKutusu, dolar, okumaHatasi, sayi, tarih } from "./ortak";
 
 /**
- * YAPAY ZEKÂ YORUM DEFTERİ — tahmin koçu (V104, `koc-yorumlari`) ve oyuncu
- * karşılaştırması (V106, `karsilastirma-yorumlari`) için ortak sekme.
+ * YAPAY ZEKÂ YORUM DEFTERİ — tahmin koçu (V104, `koc-yorumlari`), oyuncu
+ * karşılaştırması (V106, `karsilastirma-yorumlari`) ve "Ne kaçırdım?" canlı
+ * özeti (V115, `canli-ozetler`) için ortak sekme.
  *
- * <p>En yeni önce, sayfa sayfa: durum, kim istedi, konu (karne dönemi ya da
- * oyuncu ikilisi), maliyet; "Ayrıntı" yorumun metnini açar. "Sil" yorumu
- * siler (gerekçe ister, denetime geçer; yorum metni kayda girmez). Tepede
- * özelliğin panel ayarları — Ayarlar sekmesindeki satırların aynısı.
+ * <p>En yeni önce, sayfa sayfa: durum, kim istedi (canlı özette kişi yok:
+ * maç), konu (karne dönemi, oyuncu ikilisi ya da maç · skor · an), maliyet;
+ * "Ayrıntı" metni açar. "Sil" kaydı siler (gerekçe ister, denetime geçer;
+ * metin kayda girmez). Tepede özelliğin panel ayarları — Ayarlar sekmesindeki
+ * satırların aynısı.
  */
 const BOYUT = 50;
 
@@ -23,41 +25,75 @@ const DURUM: Record<string, Rozet> = {
   BEKLIYOR: { sinif: "badge badge-scheduled", ad: "Bekliyor" },
   ISLENIYOR: { sinif: "badge badge-scheduled", ad: "İşleniyor" },
   CEVAPLANDI: { sinif: "badge badge-published", ad: "Cevaplandı" },
+  HAZIR: { sinif: "badge badge-published", ad: "Hazır" },
   HATA: { sinif: "badge badge-flag", ad: "Hata" },
 };
 
-export type YorumDefteriAyari<T extends PremiumYorumOrtak> = {
+/** Kaydın adı: "yorum" / "yorumu" (koç, karşılaştırma), "özet" / "özeti" (canlı özet). */
+export type DefterBirimi = { ad: string; iyelik: string };
+
+const YORUM: DefterBirimi = { ad: "yorum", iyelik: "yorumu" };
+
+function buyukBas(s: string): string {
+  return s ? s.charAt(0).toLocaleUpperCase("tr") + s.slice(1) : s;
+}
+
+export type YorumDefteriAyari<T extends PremiumYorumOrtak, D extends PremiumYorumDefteri<T> = PremiumYorumDefteri<T>> = {
   /** Kart başlığı ve okuma hatasında özellik adı ("Koç yorumları"). */
   baslik: string;
   surum: string;
   ayarBasligi: string;
   ayarlar: string[];
   aciklama: string;
-  getir: (sayfa: number, boyut: number) => Promise<PremiumYorumDefteri<T>>;
+  /** `macId` yalnız `macSuzgeci` açıkken verilir. */
+  getir: (sayfa: number, boyut: number, macId?: number | null) => Promise<D>;
   sil: (id: number, gerekce: string) => Promise<void>;
   /** Satırdaki konu ("Son 90 gün · 12 ayak, %58"). */
   konu: (y: T) => ReactNode;
   /** Silme penceresindeki tek satırlık tanım. */
   tanim: (y: T) => string;
   bos: string;
+  /** Satırdaki "kim" (yoksa isteyen hesap: @kullanıcı #kimlik). */
+  kim?: (y: T) => ReactNode;
+  /** Kaydın adı (yoksa "yorum"). */
+  birim?: DefterBirimi;
+  /** Tepede, açıklamanın yanında son yanıttan bir satır (bugünün sayaçları). */
+  ust?: (s: D) => ReactNode;
+  /** Ayrıntı açılınca metnin altında ek satır (model, token, süre…). */
+  ayrinti?: (y: T) => ReactNode;
+  /** HATA satırında "… yazılamadı." cümlesinin ardı (yoksa kullanıcının hakkının iadesi). */
+  hataIadesi?: string;
+  /** Silme penceresinin uyarısı (yoksa isteyen hesapla kurulan cümle). */
+  silUyarisi?: (y: T) => string;
+  /** Maç kimliğiyle süzme kutusu (uç `macId` alıyorsa). */
+  macSuzgeci?: boolean;
 };
 
-export default function YorumDefteriSekmesi<T extends PremiumYorumOrtak>({ ayar }: { ayar: YorumDefteriAyari<T> }) {
+export default function YorumDefteriSekmesi<
+  T extends PremiumYorumOrtak,
+  D extends PremiumYorumDefteri<T> = PremiumYorumDefteri<T>,
+>({ ayar }: { ayar: YorumDefteriAyari<T, D> }) {
   const [sayfa, setSayfa] = useState(0);
   const [surum, setSurum] = useState(0);
-  const [veri, setVeri] = useState<{ anahtar: string; s: PremiumYorumDefteri<T> } | null>(null);
+  // Uygulanan maç süzgeci ve kutudaki yazı ("Süz" / Enter ile uygulanır).
+  const [macId, setMacId] = useState<number | null>(null);
+  const [macGirdi, setMacGirdi] = useState("");
+  const [macHata, setMacHata] = useState<string | null>(null);
+  const [veri, setVeri] = useState<{ anahtar: string; s: D } | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [acik, setAcik] = useState<Set<number>>(() => new Set());
   const [sil, setSil] = useState<T | null>(null);
-  const { getir, baslik, surum: v } = ayar;
+  const { getir, baslik, surum: v, macSuzgeci } = ayar;
+  const birim = ayar.birim ?? YORUM;
 
-  const anahtar = `${sayfa}|${surum}`;
+  // Yanıt hangi sayfanın / süzgecin: geç gelen ESKİ yanıt yenisinin üstüne yazmasın.
+  const anahtar = `${sayfa}|${macId}|${surum}`;
 
   useEffect(() => {
     let iptal = false;
-    const istenen = `${sayfa}|${surum}`;
-    getir(sayfa, BOYUT).then(
+    const istenen = `${sayfa}|${macId}|${surum}`;
+    (macSuzgeci ? getir(sayfa, BOYUT, macId) : getir(sayfa, BOYUT)).then(
       (s) => {
         if (iptal) return;
         setVeri({ anahtar: istenen, s });
@@ -70,7 +106,18 @@ export default function YorumDefteriSekmesi<T extends PremiumYorumOrtak>({ ayar 
     return () => {
       iptal = true;
     };
-  }, [sayfa, surum, getir, baslik, v]);
+  }, [sayfa, macId, surum, getir, baslik, v, macSuzgeci]);
+
+  function macSuz() {
+    const t = macGirdi.trim();
+    if (t !== "" && !/^\d{1,12}$/.test(t)) {
+      setMacHata("Maç kimliği yalnız rakam olmalı.");
+      return;
+    }
+    setMacHata(null);
+    setSayfa(0);
+    setMacId(t === "" ? null : Number(t));
+  }
 
   function ac(id: number) {
     setAcik((a) => {
@@ -84,7 +131,7 @@ export default function YorumDefteriSekmesi<T extends PremiumYorumOrtak>({ ayar 
   async function yorumuSil(y: T, gerekce: string) {
     await ayar.sil(y.id, gerekce);
     setSil(null);
-    setBilgi(`Yorum #${y.id} silindi.`);
+    setBilgi(`${buyukBas(birim.ad)} #${y.id} silindi.`);
     if (sayfa > 0 && (veri?.s.satirlar.length ?? 0) <= 1) setSayfa(sayfa - 1);
     setSurum((x) => x + 1);
   }
@@ -100,10 +147,57 @@ export default function YorumDefteriSekmesi<T extends PremiumYorumOrtak>({ ayar 
         <div className="muted" style={{ fontSize: 12.5, flex: "1 1 320px", minWidth: 0 }}>
           {ayar.aciklama}
         </div>
+        {s && ayar.ust && <div style={{ fontSize: 13 }}>{ayar.ust(s)}</div>}
         <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={() => setSurum((x) => x + 1)}>
           Yenile
         </button>
       </div>
+      {macSuzgeci && (
+        <form
+          className="card card-pad"
+          style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            macSuz();
+          }}
+        >
+          <label className="muted" htmlFor="defter-mac" style={{ fontSize: 13 }}>
+            Maç kimliği
+          </label>
+          <input
+            id="defter-mac"
+            className="input"
+            inputMode="numeric"
+            placeholder="tümü"
+            value={macGirdi}
+            onChange={(e) => setMacGirdi(e.target.value)}
+            style={{ width: 140 }}
+          />
+          <button type="submit" className="btn btn-ghost btn-sm">
+            Süz
+          </button>
+          {macId != null && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setMacGirdi("");
+                setMacHata(null);
+                setSayfa(0);
+                setMacId(null);
+              }}
+            >
+              Tümünü göster
+            </button>
+          )}
+          {macId != null && <span className="badge">Yalnız maç #{macId}</span>}
+          {macHata && (
+            <span style={{ color: "var(--danger)", fontSize: 13 }} role="alert">
+              {macHata}
+            </span>
+          )}
+        </form>
+      )}
       {hata && <div className="alert alert-error">{hata}</div>}
       {bilgi && <div className="alert alert-success">{bilgi}</div>}
 
@@ -112,12 +206,18 @@ export default function YorumDefteriSekmesi<T extends PremiumYorumOrtak>({ ayar 
           <div className="card-title" style={{ margin: 0 }}>
             {ayar.baslik}
           </div>
-          {s && <span className="muted">{sayi(s.toplam)} yorum · en yeni önce</span>}
+          {s && (
+            <span className="muted">
+              {sayi(s.toplam)} {birim.ad} · en yeni önce
+            </span>
+          )}
         </div>
         {!s ? (
           !hata && <div className="muted">Yükleniyor…</div>
         ) : s.satirlar.length === 0 ? (
-          <div className="muted">{ayar.bos}</div>
+          <div className="muted">
+            {bayat ? "Yükleniyor…" : macId != null ? `Maç #${macId} için kayıt yok.` : ayar.bos}
+          </div>
         ) : (
           <div>
             {s.satirlar.map((y) => {
@@ -129,8 +229,14 @@ export default function YorumDefteriSekmesi<T extends PremiumYorumOrtak>({ ayar 
                     <span className={r.sinif}>{r.ad}</span>
                     <span className="muted">{tarih(y.zaman)}</span>
                     <span>
-                      {y.kullaniciAdi ? `@${y.kullaniciAdi}` : "silinmiş hesap"}{" "}
-                      <span className="muted">#{y.userId}</span>
+                      {ayar.kim ? (
+                        ayar.kim(y)
+                      ) : (
+                        <>
+                          {y.kullaniciAdi ? `@${y.kullaniciAdi}` : "silinmiş hesap"}{" "}
+                          <span className="muted">#{y.userId}</span>
+                        </>
+                      )}
                     </span>
                     <span>{ayar.konu(y)}</span>
                     <span className="muted">{y.maliyet != null ? dolar(y.maliyet, 4) : ""}</span>
@@ -157,20 +263,22 @@ export default function YorumDefteriSekmesi<T extends PremiumYorumOrtak>({ ayar 
                   {acikMi && (
                     <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
                       <div className="muted" style={{ fontSize: 12.5 }}>
-                        Yapay zekânın yorumu
+                        Yapay zekânın {birim.iyelik}
                         {y.cevaplandi ? ` · ${tarih(y.cevaplandi)}` : ""} · istendi {tarih(y.zaman)}
                       </div>
                       {y.yorum ? (
                         <MetinKutusu metin={y.yorum} />
                       ) : y.durum === "HATA" ? (
                         <div className="alert alert-error" style={{ margin: 0 }}>
-                          Yorum yazılamadı{y.hata ? `: ${y.hata}` : "."} Kullanıcının hakkı geri verildi.
+                          {buyukBas(birim.ad)} yazılamadı{y.hata ? `: ${y.hata}` : "."}{" "}
+                          {ayar.hataIadesi ?? "Kullanıcının hakkı geri verildi."}
                         </div>
                       ) : (
                         <div className="muted" style={{ fontSize: 12.5 }}>
-                          Yorum kuyrukta.
+                          {buyukBas(birim.ad)} kuyrukta.
                         </div>
                       )}
+                      {ayar.ayrinti?.(y)}
                     </div>
                   )}
                 </div>
@@ -199,8 +307,12 @@ export default function YorumDefteriSekmesi<T extends PremiumYorumOrtak>({ ayar 
 
       {sil && (
         <TeleskorOnayModal
-          baslik="Yorumu sil"
-          uyari={`#${sil.id} (@${sil.kullaniciAdi ?? sil.userId}, ${ayar.tanim(sil)}): yapay zekânın yorumu kalıcı olarak silinir. Denetim kaydına işlem ve gerekçe yazılır; yorum metni yazılmaz.`}
+          baslik={`${buyukBas(birim.iyelik)} sil`}
+          uyari={
+            ayar.silUyarisi
+              ? ayar.silUyarisi(sil)
+              : `#${sil.id} (@${sil.kullaniciAdi ?? sil.userId}, ${ayar.tanim(sil)}): yapay zekânın yorumu kalıcı olarak silinir. Denetim kaydına işlem ve gerekçe yazılır; yorum metni yazılmaz.`
+          }
           alanEtiketi="Gerekçe (zorunlu)"
           alanIpucu="Örn. Kullanıcı istedi"
           azamiUzunluk={300}

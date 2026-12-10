@@ -9,7 +9,7 @@ import {
 } from "@/lib/api-client";
 import type { PremiumHuniAdimi, PremiumOlcum, PremiumOlcumLig, UygulamaAyari } from "@/lib/types";
 import TeleskorOnayModal from "../TeleskorOnayModal";
-import { Kutu, dolar, gunYaz, hataMetni, ligListesi, okumaHatasi, sayi, tarih, yuzde } from "./ortak";
+import { Kutu, dolar, gunYaz, hataMetni, kutuSinifi, ligListesi, okumaHatasi, sayi, tarih, yuzde } from "./ortak";
 
 /**
  * PREMIUM ÖLÇÜMÜ (api-1 V99, `GET /admin/premium/olcum?gun=`).
@@ -20,6 +20,9 @@ import { Kutu, dolar, gunYaz, hataMetni, ligListesi, okumaHatasi, sayi, tarih, y
  * (V100) takım dosyası ve (V102) "Kuponumu yorumla" sayaçları. V114
  * (tadımlık Premium): huniye uygulamanın "Premium kancası görüldü" ve
  * sunucunun "Ücretsiz hak kullanıldı" adımları gelir (sıra ve ad sunucunun).
+ * V115: "Ne kaçırdım?" canlı özeti ve maç sonu analizi kutuları; huniye
+ * uygulamanın beş yeni adımı (iki kanca dokunuşu ayrı satır) — ad ve sıra yine
+ * sunucudan.
  *
  * <p>"Otomatik üretimden çıkar": ligi `premium_rehber_ligler` ayarından
  * çıkarır — Ayarlar sekmesinin AYNI yazma yolu (`PUT /ayarlar/{anahtar}`,
@@ -141,9 +144,15 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
   const dosya = o?.yorumlar.dosya ?? null;
   // V102: kupon yorumları (eski api-1'de alan yok, kutu çizilmez).
   const kupon = o?.yorumlar.kupon ?? null;
-  // Kutu sayısı 4, 5 ya da 6: tek kutuluk sıra kalmasın (5 beşerli, 6 üçerli).
-  const yorumKutusu = 4 + (dosya ? 1 : 0) + (kupon ? 1 : 0);
-  const yorumSinifi = yorumKutusu === 6 ? " uc-sutun" : yorumKutusu === 5 ? " bes-sutun" : "";
+  // V115: "Ne kaçırdım?" canlı özeti ve maç sonu analizi (eski api-1'de alan yok, kutu çizilmez).
+  const canliOzet = o?.yorumlar.canliOzet ?? null;
+  const macAnalizi = o?.yorumlar.macAnalizi ?? null;
+  // Kutu sayısı 4-8: tek kutuluk sıra kalmasın (5 beşerli, 6 üçerli, 8 dörtlü).
+  const yorumKutusu = 4 + [dosya, kupon, canliOzet, macAnalizi].filter((x) => x != null).length;
+  const yorumSinifi = kutuSinifi(yorumKutusu);
+  const v115 = !!canliOzet || !!macAnalizi;
+  // api-1 10 Ara: lig satırında başlamış rehber sayıları; yoksa "okunmuyor" eski kuralla, açıklama eski metin.
+  const baslamisAlani = !!o?.ligler.some((l) => l.basladiRehber != null && l.okunanBasladi != null);
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -256,9 +265,29 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                 }`}
               />
             )}
+            {canliOzet && (
+              <Kutu
+                baslik="Canlı özet"
+                deger={sayi(canliOzet.adet)}
+                ipucu={`Ne kaçırdım? · ${sayi(canliOzet.hata ?? 0)} hata · ${dolar(canliOzet.maliyet, 3)}${
+                  canliOzet.adet > 0 ? ` · özet başına ${dolar(canliOzet.maliyet / canliOzet.adet, 4)}` : ""
+                }`}
+              />
+            )}
+            {macAnalizi && (
+              <Kutu
+                baslik="Maç analizi"
+                deger={sayi(macAnalizi.adet)}
+                ipucu={`maç sonu · ${sayi(macAnalizi.hata ?? 0)} hata · ${dolar(macAnalizi.maliyet, 3)}${
+                  macAnalizi.adet > 0 ? ` · analiz başına ${dolar(macAnalizi.maliyet / macAnalizi.adet, 4)}` : ""
+                }`}
+              />
+            )}
             <Kutu
               baslik={
-                dosya && kupon
+                v115
+                  ? "Kutuların toplamı"
+                  : dosya && kupon
                   ? "Yorum + soru + dosya + kupon"
                   : dosya
                     ? "Yorum + soru + dosya"
@@ -271,10 +300,18 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                   (o.yorumlar.macSonu?.maliyet ?? 0) +
                   (o.yorumlar.soru?.maliyet ?? 0) +
                   (dosya?.maliyet ?? 0) +
-                  (kupon?.maliyet ?? 0),
+                  (kupon?.maliyet ?? 0) +
+                  (canliOzet?.maliyet ?? 0) +
+                  (macAnalizi?.maliyet ?? 0),
                 3,
               )}
-              ipucu={dosya || kupon ? `toplam maliyet · son ${o.donem.gun} gün` : `son ${o.donem.gun} gün`}
+              ipucu={
+                v115
+                  ? `yandaki kutuların maliyeti · son ${o.donem.gun} gün`
+                  : dosya || kupon
+                    ? `toplam maliyet · son ${o.donem.gun} gün`
+                    : `son ${o.donem.gun} gün`
+              }
             />
           </div>
 
@@ -291,7 +328,10 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                       ? otomatik.join(", ")
                       : "yok (yalnız elle üretim)"}
               </b>
-              . Turuncu satır: rehber üretilmiş, para harcanmış, ama dönemde hiç okunmamış.
+              .{" "}
+              {baslamisAlani
+                ? "Turuncu satır: maçı başlamış rehberleri var ama hiçbiri okunmamış (yaklaşan maçların rehberleri sayılmaz, henüz okunmamaları olağan)."
+                : "Turuncu satır: rehber üretilmiş, para harcanmış, ama dönemde hiç okunmamış."}
             </div>
             {ayarHata && <div className="alert alert-warning">Otomatik lig listesi okunamadı: {ayarHata}</div>}
             {o.ligler.length === 0 ? (
@@ -313,7 +353,8 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                   </thead>
                   <tbody>
                     {o.ligler.map((l) => {
-                      const bos = l.okuma === 0 && l.maliyet > 0;
+                      const bos = okunmuyor(l);
+                      const yaklasan = yaklasanRehber(l);
                       const oto = otomatik.includes(l.ligId);
                       return (
                         <tr key={l.ligId} style={bos ? { background: "var(--warning-soft)" } : undefined}>
@@ -322,10 +363,28 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                             <div className="cell-sub" style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                               #{l.ligId}
                               {oto && <span className="badge badge-scheduled">otomatik</span>}
-                              {bos && <span className="badge badge-flag">okunmuyor</span>}
+                              {bos && (
+                                <span
+                                  className="badge badge-flag"
+                                  title={
+                                    l.basladiRehber != null
+                                      ? `Maçı başlamış ${sayi(l.basladiRehber)} rehberin hiçbiri okunmadı`
+                                      : undefined
+                                  }
+                                >
+                                  okunmuyor
+                                </span>
+                              )}
                             </div>
                           </td>
-                          <td style={{ textAlign: "right" }}>{sayi(l.rehber)}</td>
+                          <td style={{ textAlign: "right" }}>
+                            {sayi(l.rehber)}
+                            {yaklasan != null && yaklasan > 0 && (
+                              <div className="cell-sub" style={{ whiteSpace: "nowrap" }} title="Maçı henüz başlamamış rehberler">
+                                {sayi(yaklasan)} yaklaşan
+                              </div>
+                            )}
+                          </td>
                           <td style={{ textAlign: "right" }}>
                             {sayi(l.okunanRehber)}
                             <div className="cell-sub">{yuzde(l.okunanRehber, l.rehber)}</div>
@@ -422,6 +481,24 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
       )}
     </div>
   );
+}
+
+/**
+ * "Okunmuyor" işareti. Yeni api-1 (`basladiRehber` + `okunanBasladi` var): maçı başlamış rehberi olan ve bunların
+ * hiçbiri okunmamış lig — yaklaşan maçların rehberleri sayılmaz (ertesi günün maçının rehberi bugün okunmamış
+ * olabilir, bu bir sinyal değil). Alanlar yoksa (eski api-1) eski kural aynen: dönemde okuma yok ve para harcanmış.
+ */
+function okunmuyor(l: PremiumOlcumLig): boolean {
+  if (l.basladiRehber != null && l.okunanBasladi != null) {
+    return l.basladiRehber > 0 && l.okunanBasladi === 0;
+  }
+  return l.okuma === 0 && l.maliyet > 0;
+}
+
+/** Maçı henüz başlamamış rehber sayısı; eski api-1'de `null` (gösterilmez). */
+function yaklasanRehber(l: PremiumOlcumLig): number | null {
+  if (l.basladiRehber == null) return null;
+  return Math.max(0, l.rehber - l.basladiRehber);
 }
 
 function ligAdi(l: PremiumOlcumLig): string {
