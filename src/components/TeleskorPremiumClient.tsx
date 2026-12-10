@@ -61,7 +61,7 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, sayi, tarih } from "./pre
  * maliyet / okunma, okunmayan rehberler) · Kalibrasyon (katman 4: olasılıkların
  * isabeti, Brier; olasılık sınırının etkisi) · Üyeler (ver / süre / kaldır) ·
  * Satın almalar (V113 mağaza ödemesi: kip, yapılandırma, abonelikler, bildirimler;
- * V114 kancalar ve tadım hakkı ayarları) ·
+ * V114 kancalar ve ücretsiz hak ayarları) ·
  * Rehberler (liste, ayrıntı, gizle, yeniden üret, sonuç, V99 devre / maç sonu
  * yorumu) · Takım dosyaları (V100 istihbarat: bulgular, kaynaklar, kodla
  * atılanlar, bulgu gizleme, elle hazırlatma) · Sorular (V99 "Bu maça sor") ·
@@ -237,7 +237,7 @@ export default function TeleskorPremiumClient() {
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
             takım dosyaları, maliyet, tutma karnesi, okunma ölçümü, &quot;Bu maça sor&quot; soruları ve &quot;Kuponumu
             yorumla&quot;, koç ve karşılaştırma yorumları, favori takım bildirimleri, haftalık tahmin yarışması, anketler, erken erişim,
-            ücretsiz ekranlardaki kancalar ve tadım hakkı. Her
+            ücretsiz ekranlardaki kancalar ve ücretsiz hak. Her
             değişiklik gerekçe
             ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
             dosyasında.
@@ -284,7 +284,7 @@ export default function TeleskorPremiumClient() {
             sınırı (yapay zekânın olasılığı istatistik modelinden en çok kaç puan ayrılabilir; isabete etkisi
             Kalibrasyon sekmesinde), canlı kazanma olasılığı ve &quot;Kuponumu yorumla&quot; (günlük hak ve toplam
             tavan) ayarları da bu grupta.
-            {" Ücretsiz ekranlardaki kilitli Premium kancaları ve haftalık tadım hakkı yalnız satın alma o kullanıcıya " +
+            {" Ücretsiz ekranlardaki kilitli Premium kancaları ve haftalık ücretsiz hak yalnız satın alma o kullanıcıya " +
               "açıkken görünür (Satın almalar sekmesinde ödeme kipiyle birlikte de)."}
           </div>
           <TeleskorAyarlarClient grup="Premium" />
@@ -430,9 +430,9 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         )}
         {s.bugunTadim != null && (
           <Kutu
-            baslik="Bugün tadım"
+            baslik="Bugün ücretsiz hak"
             deger={sayi(s.bugunTadim)}
-            ipucu="kullanılan haftalık tadım hakkı: rehber + kupon (iade edilen hariç, Türkiye günü)"
+            ipucu="kullanılan haftalık ücretsiz hak: rehber + kupon (iade edilen hariç, Türkiye günü)"
           />
         )}
       </div>

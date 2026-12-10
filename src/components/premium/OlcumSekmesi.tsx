@@ -19,7 +19,7 @@ import { Kutu, dolar, gunYaz, hataMetni, ligListesi, okumaHatasi, sayi, tarih, y
  * ve okunma, okunmayan rehberler, devre / maç sonu yorumu, "Bu maça sor",
  * (V100) takım dosyası ve (V102) "Kuponumu yorumla" sayaçları. V114
  * (tadımlık Premium): huniye uygulamanın "Premium kancası görüldü" ve
- * sunucunun "Tadım hakkı kullanıldı" adımları gelir (sıra ve ad sunucunun).
+ * sunucunun "Ücretsiz hak kullanıldı" adımları gelir (sıra ve ad sunucunun).
  *
  * <p>"Otomatik üretimden çıkar": ligi `premium_rehber_ligler` ayarından
  * çıkarır — Ayarlar sekmesinin AYNI yazma yolu (`PUT /ayarlar/{anahtar}`,

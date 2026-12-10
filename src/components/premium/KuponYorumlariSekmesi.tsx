@@ -17,8 +17,9 @@ import { Kutu, MetinKutusu, dolar, okumaHatasi, sayi, tarih } from "./ortak";
  * hesaplanıp saklanan hesap (sonradan değişen skor burada güncellenmez).
  * "Sil" yorumu kuponuyla siler (gerekçe ister, denetime
  * `PREMIUM_KUPON_YORUMU_SILINDI` olarak geçer; kupon ve yorum metni kayda girmez).
- * V114: Premium üyesi olmayan hesabın haftalık tadım hakkıyla yorumlattığı
- * satırda "Tadım" rozeti (günlük hak yerine haftalık tadım hakkından).
+ * V114: Premium üyesi olmayan hesabın haftalık ücretsiz hakkıyla (iç ad: tadım)
+ * yorumlattığı satırda "Ücretsiz hak" rozeti (günlük hak yerine haftalık
+ * ücretsiz haktan).
  *
  * <p>Tepede kupon yorumu ve canlı olasılık ayarları — Ayarlar sekmesindeki
  * satırların aynısı (aynı gerekçe ve denetim akışı, kaydedildiği an geçerli).
@@ -172,7 +173,7 @@ export default function KuponYorumlariSekmesi() {
         <div className="muted" style={{ fontSize: 12.5, flex: "1 1 320px", minWidth: 0 }}>
           {"Kuponun sayıları (olasılık, piyasa, oran, beklenen getiri) yorum istendiği anda kodla hesaplanır ve öyle " +
             "saklanır; yapay zekânın yorumu kuyruktan gelir. Hata alan yorumun hakkı kullanıcıya geri verilir " +
-            '("Tadım" rozetli satırda haftalık tadım hakkı).'}
+            '("Ücretsiz hak" rozetli satırda haftalık ücretsiz hak).'}
         </div>
         <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={() => setSurum((x) => x + 1)}>
           Yenile
@@ -228,9 +229,9 @@ export default function KuponYorumlariSekmesi() {
                       <span
                         className="badge badge-notr"
                         data-tadim={k.id}
-                        title="Premium üyesi olmayan hesap haftalık tadım hakkıyla yorumlattı: günlük kupon hakkından düşmez, günlük toplam tavana sayılır; yorum hata alırsa tadım hakkı geri verilir"
+                        title="Premium üyesi olmayan hesap haftalık ücretsiz hakkıyla yorumlattı: günlük kupon hakkından düşmez, günlük toplam tavana sayılır; yorum hata alırsa ücretsiz hak geri verilir"
                       >
-                        Tadım
+                        Ücretsiz hak
                       </span>
                     )}
                     {k.gonderiId != null && <span className="muted">gönderi #{k.gonderiId}</span>}
