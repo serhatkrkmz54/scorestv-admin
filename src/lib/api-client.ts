@@ -31,6 +31,13 @@ import type {
   PremiumTransferRaporuSatiri,
   PremiumTransferRaporuSuzgeci,
   PremiumTransferUretYaniti,
+  PremiumBrifingDetayi,
+  PremiumBrifingListesi,
+  PremiumBrifingSatiri,
+  PremiumBrifingSuzgeci,
+  PremiumBrifingTurSuzgeci,
+  PremiumBrifingTuru,
+  PremiumBrifingUretYaniti,
   OranDurumu,
   OranOyunu,
   PremiumYarismaHaftasi,
@@ -1252,6 +1259,61 @@ export async function apiPremiumTransferRaporuGizle(
 ): Promise<PremiumTransferRaporuSatiri> {
   const res = await fetch(`/api/teleskor/premium/transfer-raporlari/${id}/gizli`, jsonInit("PUT", { gizli, reason }));
   return parse<PremiumTransferRaporuSatiri>(res);
+}
+
+/**
+ * V119: maç günü brifingleri ve Pazartesi bültenleri — sayaçlar + imleçli sayfa (`oncesi` = önceki sayfanın
+ * `sonraki`'si). `tur` TUMU|MAC|HAFTA, `durum` süzgeci, `q` takım ya da rakip adı (≤ 60).
+ */
+export async function apiPremiumBrifingler(p: {
+  tur: PremiumBrifingTurSuzgeci;
+  durum: PremiumBrifingSuzgeci;
+  q?: string | null;
+  oncesi?: number | null;
+  boyut?: number;
+}): Promise<PremiumBrifingListesi> {
+  const q = new URLSearchParams({ tur: p.tur, durum: p.durum, boyut: String(p.boyut ?? 50) });
+  if (p.q) q.set("q", p.q);
+  if (p.oncesi != null) q.set("oncesi", String(p.oncesi));
+  const res = await fetch(`/api/teleskor/premium/brifingler?${q}`, { cache: "no-store" });
+  return parse<PremiumBrifingListesi>(res);
+}
+
+/** V119: bir brifing ya da bülten — satır, künye, içerik (gizliye rağmen) ve üretim defteri; yoksa 404. */
+export async function apiPremiumBrifing(id: number): Promise<PremiumBrifingDetayi> {
+  const res = await fetch(`/api/teleskor/premium/brifingler/${id}`, { cache: "no-store" });
+  return parse<PremiumBrifingDetayi>(res);
+}
+
+/**
+ * V119: brifing (`tur` MAC: takım + maç) ya da bülten (`tur` HAFTA: takım + hafta, boşsa son biten hafta) şimdi
+ * (yeniden) üret — 202. Maç/takım yok 404; maç başlamış / oynanmayacak, hafta bitmemiş, panel kapalı, Claude
+ * anahtarı yok ya da şu an hazırlanıyorsa 409 (mesaj api-1'in).
+ */
+export async function apiPremiumBrifingUret(p: {
+  tur: PremiumBrifingTuru;
+  takimId: number;
+  macId?: number | null;
+  hafta?: string | null;
+  reason: string;
+}): Promise<PremiumBrifingUretYaniti> {
+  const govde: Record<string, unknown> = { tur: p.tur, takimId: p.takimId, reason: p.reason };
+  if (p.tur === "MAC" && p.macId != null) govde.macId = p.macId;
+  if (p.tur === "HAFTA" && p.hafta) govde.hafta = p.hafta;
+  const res = await fetch(`/api/teleskor/premium/brifingler/uret`, jsonInit("POST", govde));
+  return parse<PremiumBrifingUretYaniti>(res);
+}
+
+/** V119: brifingi ya da bülteni yeniden üret — 202; HAZIR içerik yenisi yazılana kadar uygulamada kalır. */
+export async function apiPremiumBrifingYeniden(id: number, reason: string): Promise<PremiumBrifingUretYaniti> {
+  const res = await fetch(`/api/teleskor/premium/brifingler/${id}/yeniden`, jsonInit("POST", { reason }));
+  return parse<PremiumBrifingUretYaniti>(res);
+}
+
+/** V119: brifingi ya da bülteni gizle / yayına al (gizli içerik uygulamada yok). Yanıt güncel satır. */
+export async function apiPremiumBrifingGizle(id: number, gizli: boolean, reason: string): Promise<PremiumBrifingSatiri> {
+  const res = await fetch(`/api/teleskor/premium/brifingler/${id}/gizli`, jsonInit("PUT", { gizli, reason }));
+  return parse<PremiumBrifingSatiri>(res);
 }
 
 /** V107: haftalık yarışmanın bir haftası (hafta = o haftanın herhangi bir günü, YYYY-MM-DD; boşsa bu hafta). */

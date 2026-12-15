@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { apiPremiumBildirimler } from "@/lib/api-client";
 import type { PremiumBildirimDefteri, PremiumBildirimTuru } from "@/lib/types";
 import TeleskorAyarlarClient from "../TeleskorAyarlarClient";
-import { Kutu, kutuSinifi, okumaHatasi, sayi, tarih } from "./ortak";
+import { Kutu, gunYaz, kutuSinifi, okumaHatasi, sayi, tarih } from "./ortak";
 
 /**
  * FAVORİ TAKIM BİLDİRİMLERİ DEFTERİ (api-1 V105, `GET /admin/premium/bildirimler`; salt okuma).
@@ -16,6 +16,9 @@ import { Kutu, kutuSinifi, okumaHatasi, sayi, tarih } from "./ortak";
  * (MAC_ANALIZI) — yalnız 1.0.123+ uygulamanın tanıdığını bildirdiği hesaba;
  * eski api-1'de tür ve sayacı yok (kutu ve süzgeç düğmesi çizilmez). V118: "Transfer raporu hazır" (TRANSFER) —
  * maçı yok (`macId` 0), satırda `hedef: "trr:<rapor>"`; "Rapor #…" Transfer raporları sekmesinde o raporu açar.
+ * V119: "Pazartesi bülteni hazır" (BULTEN) — kullanıcı başına haftada bir, maçı yok, `hedef: "blt:<hafta>"`; "Bülten ·
+ * <hafta>" Brifing ve bülten sekmesini bültenlere ve o haftaya süzerek açar (`takimId` favori sırasıyla ilk hazır
+ * bültenin takımı).
  */
 const BOYUT = 50;
 
@@ -25,9 +28,10 @@ const TUR_ADI: Record<PremiumBildirimTuru, string> = {
   OLASILIK: "Kazanma olasılığı değişti",
   MAC_ANALIZI: "Maç analizi hazır",
   TRANSFER: "Transfer raporu hazır",
+  BULTEN: "Pazartesi bülteni hazır",
 };
 
-const TURLER: PremiumBildirimTuru[] = ["REHBER", "KADRO", "OLASILIK", "MAC_ANALIZI", "TRANSFER"];
+const TURLER: PremiumBildirimTuru[] = ["REHBER", "KADRO", "OLASILIK", "MAC_ANALIZI", "TRANSFER", "BULTEN"];
 
 const AYARLAR = [
   "premium_bildirim_acik",
@@ -38,6 +42,7 @@ const AYARLAR = [
   "premium_bildirim_olasilik_mac",
   "premium_bildirim_mac_analizi",
   "premium_bildirim_transfer",
+  "premium_bildirim_bulten",
 ];
 
 /** "trr:<rapor kimliği>" → kimlik (V118 transfer bildirimi); başka hedef null. */
@@ -46,11 +51,20 @@ function transferRaporu(hedef?: string | null): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** "blt:<hafta>" → haftanın Pazartesisi, YYYY-AA-GG (V119 bülten bildirimi); başka hedef null. */
+function bultenHaftasi(hedef?: string | null): string | null {
+  const m = /^blt:(\d{4}-\d{2}-\d{2})$/.exec(hedef ?? "");
+  return m ? m[1] : null;
+}
+
 export default function BildirimlerSekmesi({
   transferRaporuAc,
+  bultenHaftasiAc,
 }: {
   /** Transfer raporları sekmesini o raporun ayrıntısıyla açar (verilmezse "Rapor #…" düz yazı). */
   transferRaporuAc?: (id: number) => void;
+  /** Brifing ve bülten sekmesini o haftanın bültenlerine süzerek açar (verilmezse "Bülten · …" düz yazı). */
+  bultenHaftasiAc?: (hafta: string) => void;
 } = {}) {
   const [tur, setTur] = useState<PremiumBildirimTuru | null>(null);
   const [sayfa, setSayfa] = useState(0);
@@ -84,7 +98,13 @@ export default function BildirimlerSekmesi({
   const turler = d ? TURLER.filter((t) => t in d.son24Saat) : TURLER;
   const macAnaliziKayitli = d?.kayitli.macAnalizi;
   const transferKayitli = d?.kayitli.transferRaporu;
-  const kutuSayisi = 1 + turler.length + (macAnaliziKayitli != null ? 1 : 0) + (transferKayitli != null ? 1 : 0);
+  const bultenKayitli = d?.kayitli.bulten;
+  const kutuSayisi =
+    1 +
+    turler.length +
+    (macAnaliziKayitli != null ? 1 : 0) +
+    (transferKayitli != null ? 1 : 0) +
+    (bultenKayitli != null ? 1 : 0);
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -117,6 +137,13 @@ export default function BildirimlerSekmesi({
               baslik="Transfer bildirimi açık"
               deger={sayi(transferKayitli)}
               ipucu="Transfer bildirimini tanıdığını bildiren uygulamada açık tutan hesap"
+            />
+          )}
+          {bultenKayitli != null && (
+            <Kutu
+              baslik="Bülten bildirimi açık"
+              deger={sayi(bultenKayitli)}
+              ipucu="1.0.131 ve sonrası uygulamada bülten bildirimini tanıyan ve açık tutan hesap"
             />
           )}
         </div>
@@ -162,12 +189,13 @@ export default function BildirimlerSekmesi({
                   <th>Tür</th>
                   <th>Üye</th>
                   <th>Bildirim</th>
-                  <th>Maç / rapor</th>
+                  <th>Maç / rapor / bülten</th>
                 </tr>
               </thead>
               <tbody>
                 {d.bildirimler.map((b, i) => {
                   const rapor = b.tur === "TRANSFER" ? transferRaporu(b.hedef) : null;
+                  const hafta = b.tur === "BULTEN" ? bultenHaftasi(b.hedef) : null;
                   return (
                     <tr key={b.id ?? i}>
                       <td style={{ whiteSpace: "nowrap" }}>{tarih(b.zaman)}</td>
@@ -181,7 +209,20 @@ export default function BildirimlerSekmesi({
                         {b.metin && <div className="cell-sub">{b.metin}</div>}
                       </td>
                       <td>
-                        {rapor == null ? (
+                        {hafta != null ? (
+                          bultenHaftasiAc ? (
+                            <button
+                              className="btn btn-ghost btn-sm"
+                              style={{ padding: "2px 8px" }}
+                              title="Brifing ve bülten sekmesinde bu haftanın bültenleri"
+                              onClick={() => bultenHaftasiAc(hafta)}
+                            >
+                              Bülten · {gunYaz(hafta)}
+                            </button>
+                          ) : (
+                            `Bülten · ${gunYaz(hafta)}`
+                          )
+                        ) : rapor == null ? (
                           b.macId ? `#${b.macId}` : "—"
                         ) : transferRaporuAc ? (
                           <button

@@ -2268,6 +2268,10 @@ export interface PremiumOzet {
     bugunMacAnalizi?: number;
     /** V118: bugün yazılan transfer etki raporu (başarılı üretim, Türkiye günü; eski sunucuda yok). */
     bugunTransfer?: number;
+    /** V119: bugün yazılan maç günü brifingi (başarılı üretim, Türkiye günü; eski sunucuda yok). */
+    bugunBrifing?: number;
+    /** V119: bugün yazılan Pazartesi bülteni (başarılı üretim, Türkiye günü; eski sunucuda yok). */
+    bugunBulten?: number;
   };
   gunluk: {
     gun: string;
@@ -2288,6 +2292,9 @@ export interface PremiumOzet {
     maliyetMacAnalizi?: number;
     /** V118: transfer etki raporlarının maliyeti (eski sunucuda yok; `maliyet` bunu zaten içeriyor). */
     maliyetTransfer?: number;
+    /** V119: maç günü brifingi ve Pazartesi bülteni maliyeti (eski sunucuda yok; `maliyet` ikisini zaten içeriyor). */
+    maliyetBrifing?: number;
+    maliyetBulten?: number;
   }[];
   karne: { son30?: PremiumKarneDonemi; tum?: PremiumKarneDonemi };
   /** Katman 4: yapay zekânın olasılığı istatistik modelinden en çok kaç puan ayrılabilir (eski sunucuda yok). */
@@ -2528,6 +2535,9 @@ export interface PremiumOlcum {
     macAnalizi?: PremiumYorumOlcumu;
     /** V118: transfer etki raporları (eski sunucuda yok). */
     transfer?: PremiumYorumOlcumu;
+    /** V119: maç günü brifingleri ve Pazartesi bültenleri (eski sunucuda yok). */
+    brifing?: PremiumYorumOlcumu;
+    bulten?: PremiumYorumOlcumu;
   };
 }
 
@@ -2684,7 +2694,7 @@ export interface PremiumKarsilastirmaYorumu extends PremiumYorumOrtak {
   bAd?: string | null;
 }
 
-export type PremiumBildirimTuru = "REHBER" | "KADRO" | "OLASILIK" | "MAC_ANALIZI" | "TRANSFER";
+export type PremiumBildirimTuru = "REHBER" | "KADRO" | "OLASILIK" | "MAC_ANALIZI" | "TRANSFER" | "BULTEN";
 
 /** V105: favori takım bildirimleri defteri. */
 export interface PremiumBildirimDefteri {
@@ -2705,6 +2715,8 @@ export interface PremiumBildirimDefteri {
     macAnalizi?: number;
     /** V118: "Transfer raporu hazır" bildirimini tanıyan ve açık tutan hesap (eski sunucuda yok). */
     transferRaporu?: number;
+    /** V119: "Pazartesi bülteni hazır" bildirimini tanıyan (1.0.131+) ve açık tutan hesap (eski sunucuda yok). */
+    bulten?: number;
   };
   /** V115 öncesi sunucuda MAC_ANALIZI anahtarı yok. */
   son24Saat: Partial<Record<PremiumBildirimTuru, number>>;
@@ -2721,7 +2733,10 @@ export interface PremiumBildirimDefteri {
     id?: number;
     userId?: number;
     kullaniciAdi?: string | null;
-    /** V118: yalnız TRANSFER satırında, "trr:<rapor kimliği>" (maçı yok, `macId` 0). */
+    /**
+     * V118: TRANSFER satırında "trr:<rapor kimliği>"; V119: BULTEN satırında "blt:<hafta>" (haftanın Pazartesisi,
+     * YYYY-AA-GG; `takimId` favori sırasıyla ilk hazır bültenin takımı). İkisinde de maç yok (`macId` 0).
+     */
     hedef?: string | null;
   }[];
 }
@@ -3725,6 +3740,326 @@ export interface PremiumTransferUretYaniti {
   kuyrukta: boolean;
   id: number;
   /** Elle üretimde: yeni satır mı açıldı (yoksa var olan rapor yeniden üretime işaretlendi). */
+  yeni?: boolean;
+  mesaj: string;
+}
+
+// ---- MAÇ GÜNÜ BRİFİNGİ + PAZARTESİ BÜLTENİ (V119, `/api/v1/admin/premium/brifingler`; sözleşme 11) ----
+
+/** MAC = maç günü brifingi (takım + maç), HAFTA = Pazartesi bülteni (takım + hafta). */
+export type PremiumBrifingTuru = "MAC" | "HAFTA";
+export type PremiumBrifingTurSuzgeci = "TUMU" | PremiumBrifingTuru;
+/** Sunucunun satır durumu (BEKLIYOR + ISLENIYOR + yeniden "bekliyor" süzgecinde birlikte). */
+export type PremiumBrifingDurumu = "BEKLIYOR" | "ISLENIYOR" | "HAZIR" | "HATA" | "VERISIZ";
+export type PremiumBrifingSuzgeci = "TUMU" | "HAZIR" | "BEKLIYOR" | "HATA" | "VERISIZ" | "GIZLI";
+
+/** Panelin liste satırı (liste, ayrıntı ve gizle yanıtı aynı biçim). Null alan yazılmaz. */
+export interface PremiumBrifingSatiri {
+  id: number;
+  tur: PremiumBrifingTuru | string;
+  takimId: number;
+  takim?: string;
+  /** Yalnız MAC satırında. */
+  macId?: number;
+  rakipId?: number;
+  rakip?: string;
+  /** MAC: maçın Türkiye günü; HAFTA: raporlanan haftanın Pazartesisi (YYYY-AA-GG). */
+  hafta?: string;
+  ligId?: number;
+  lig?: string;
+  /** Yalnız MAC satırında: maçın başlama anı. */
+  baslama?: string;
+  /** FAVORI | LIG | ELLE */
+  sebep: string;
+  durum: PremiumBrifingDurumu | string;
+  gizli: boolean;
+  /** Panelden yeniden üretim istendi; HAZIR içerik yenisi yazılana kadar kalır. */
+  yeniden: boolean;
+  deneme: number;
+  /** HATA'nın ya da VERISIZ'in sebebi ("Maç başladı", "Maç oynanmayacak", "Veri yok"…). */
+  hata?: string;
+  uretildi?: string;
+  toplamMaliyet?: number | null;
+  baslik?: string;
+  olusturuldu?: string;
+}
+
+export interface PremiumBrifingListesi {
+  sayilar: {
+    /** Bugün açılan (iki tür; VERISIZ sayılmaz — günlük tavanın kuralı). */
+    bugunAcilan: number;
+    bugunBrifing: number;
+    bugunBulten: number;
+    bugunHazir: number;
+    tavan: number;
+    hazir: number;
+    hata: number;
+    bekliyor: number;
+    verisiz: number;
+    gizli: number;
+  };
+  satirlar: PremiumBrifingSatiri[];
+  /** Yalnız sonraki sayfa varken: son satırın kimliği (`oncesi` olarak geri gider). */
+  sonraki?: number;
+}
+
+export interface PremiumBrifingTakim {
+  id?: number;
+  ad?: string;
+  logo?: string;
+}
+
+/**
+ * Künye. MAC: `macId, baslama, takim, rakip, ic, lig, hafta? (lig haftası, SAYI), asama?`;
+ * HAFTA: `hafta` (Pazartesi, METİN), `haftaSonu`, `takim`, `lig?`.
+ */
+export interface PremiumBrifingKunye {
+  tur?: PremiumBrifingTuru | string;
+  macId?: number;
+  baslama?: string;
+  takim?: PremiumBrifingTakim | null;
+  rakip?: PremiumBrifingTakim | null;
+  /** Takım bu maçta ev sahibi mi. */
+  ic?: boolean;
+  lig?: PremiumBrifingTakim | null;
+  hafta?: number | string;
+  haftaSonu?: string;
+  asama?: string;
+}
+
+/** Bölümlerin ortak alanı: modelin denetimden geçen cümlesi (yoksa model yazmadı ya da cümle düştü). */
+interface PremiumBrifingYorumlu {
+  yorum?: string;
+}
+
+/** Form, sonuçlar, fikstür ve aralarındaki maçların satırı (takımın gözünden). */
+export interface PremiumBrifingMac {
+  macId?: number;
+  tarih?: string;
+  lig?: string;
+  /** Takım ev sahibi mi. */
+  ic?: boolean;
+  rakip?: PremiumBrifingTakim | null;
+  atti?: number;
+  yedi?: number;
+  /** G | B | M (penaltılar dâhil). */
+  sonuc?: string;
+  /** Bültende: maç penaltılarla bitti. */
+  penalti?: boolean;
+  /** Fikstürde: rakibin puan durumundaki sırası. */
+  rakipSira?: number;
+  /** Fikstürde: ZOR | ORTA | KOLAY | BILINMIYOR (beklentinin sayısı gelmez). */
+  zorluk?: string;
+}
+
+export interface PremiumBrifingForm extends PremiumBrifingYorumlu {
+  maclar?: PremiumBrifingMac[];
+  macSayisi?: number;
+  galibiyet?: number;
+  beraberlik?: number;
+  maglubiyet?: number;
+  puan?: number;
+  attigiMacBasi?: number;
+  yedigiMacBasi?: number;
+  golYemedigi?: number;
+  golAtamadigi?: number;
+  /** IYI | ORTA | KOTU (3 maçtan azsa yok). */
+  etiket?: string;
+}
+
+/** Sakat / cezalı oyuncu; kilit eksikte oyuncu formu da (maç, ilk 11, gol, asist, puan). */
+export interface PremiumBrifingOyuncu {
+  oyuncuId?: number;
+  ad?: string;
+  foto?: string;
+  tur?: number;
+  turAdi?: string;
+  sebep?: string;
+  kacirdigi?: number;
+  bitis?: string;
+  mac?: number;
+  ilk11?: number;
+  gol?: number;
+  asist?: number;
+  puan?: number;
+}
+
+export interface PremiumBrifingEksikler extends PremiumBrifingYorumlu {
+  sayi?: number;
+  liste?: PremiumBrifingOyuncu[];
+  kilit?: PremiumBrifingOyuncu[];
+}
+
+export interface PremiumBrifingOyuncular extends PremiumBrifingYorumlu {
+  dikkat?: PremiumBrifingOyuncu | null;
+  formdakiler?: PremiumBrifingOyuncu[];
+  rakipTehlikeli?: PremiumBrifingOyuncu | null;
+  /** Düzenli ilk 11'deki oyuncu SAYISI. */
+  duzenliIlk11?: number;
+  incelenenMac?: number;
+}
+
+export interface PremiumBrifingHakem extends PremiumBrifingYorumlu {
+  id?: number;
+  ad?: string;
+  foto?: string;
+  mac?: number;
+  sariMacBasi?: number;
+  kirmiziMacBasi?: number;
+  penaltiMacBasi?: number;
+  kartPuani?: number;
+  lig?: { sari?: number; kirmizi?: number; penalti?: number; kartPuani?: number } | null;
+  /** 100 = lig ortalaması. */
+  endeks?: number;
+  yeterli?: boolean;
+  kartSirasi?: number;
+  hakemSayisi?: number;
+  /** SERT | NORMAL | SAKIN (yalnız yeterli veride). */
+  etiket?: string;
+}
+
+/** Rakibin zayıf yanı: kod + kodun cümlesi + sayıları. */
+export type PremiumBrifingRakipMaddesi = Record<string, unknown> & { kod?: string; metin?: string };
+
+export interface PremiumBrifingRakip extends PremiumBrifingYorumlu {
+  maddeler?: PremiumBrifingRakipMaddesi[];
+  /** Hiçbir kural tutmadı ("Belirgin zayıf yan yok."). */
+  yok?: boolean;
+  metin?: string;
+}
+
+export interface PremiumBrifingDurum extends PremiumBrifingYorumlu {
+  sira?: number;
+  takimSayisi?: number;
+  puan?: number;
+  oynanan?: number;
+  bolge?: string;
+  bolgeRenk?: string;
+  /** YUKSEK | ORTA | DUSUK */
+  onem?: string;
+  lidereFark?: number;
+  durum?: string[];
+  rakip?: { sira?: number; puan?: number; bolge?: string } | null;
+  aralarinda?: {
+    maclar?: PremiumBrifingMac[];
+    galibiyet?: number;
+    beraberlik?: number;
+    maglubiyet?: number;
+  } | null;
+}
+
+export interface PremiumBultenSonuclar extends PremiumBrifingYorumlu {
+  maclar?: PremiumBrifingMac[];
+  macSayisi?: number;
+  galibiyet?: number;
+  beraberlik?: number;
+  maglubiyet?: number;
+  puan?: number;
+  attigi?: number;
+  yedigi?: number;
+}
+
+export interface PremiumBultenSans extends PremiumBrifingYorumlu {
+  /** Sezon xG tablosundan: puan − xPuan; SANSLI (≥ +3) | DENGELI | SANSSIZ (≤ −3). */
+  sezon?: { mac?: number; puan?: number; xPuan?: number; fark?: number; etiket?: string } | null;
+  /** Haftanın maçlarında gol − xG. */
+  hafta?: { mac?: number; gol?: number; xg?: number; fark?: number } | null;
+}
+
+export interface PremiumBultenSeyir extends PremiumBrifingYorumlu {
+  basSira?: number;
+  sonSira?: number;
+  /** Artı = yükseldi. */
+  degisim?: number;
+  haftaPuani?: number;
+  sira?: number;
+  takimSayisi?: number;
+  puan?: number;
+  oynanan?: number;
+  bolge?: string;
+  bolgeRenk?: string;
+}
+
+export interface PremiumBultenFikstur extends PremiumBrifingYorumlu {
+  maclar?: PremiumBrifingMac[];
+  ozet?: { zor?: number; orta?: number; kolay?: number; bilinmiyor?: number } | null;
+}
+
+export interface PremiumBultenYildiz extends PremiumBrifingYorumlu {
+  oyuncuId?: number;
+  ad?: string;
+  foto?: string;
+  puan?: number;
+  dakika?: number;
+  gol?: number;
+  asist?: number;
+  macId?: number;
+  /** Rakibin adı (metin). */
+  rakip?: string;
+}
+
+/**
+ * Bölümler (sözleşmenin sırasıyla): brifing `form, eksikler, oyuncular, hakem, rakip, durum`; bülten `sonuclar, sans,
+ * seyir, fikstur, yildiz`. Veri yoksa bölüm YOK (gerekçesi içeriğin `eksikler`'inde).
+ */
+export interface PremiumBrifingBolumleri {
+  form?: PremiumBrifingForm;
+  eksikler?: PremiumBrifingEksikler;
+  oyuncular?: PremiumBrifingOyuncular;
+  hakem?: PremiumBrifingHakem;
+  rakip?: PremiumBrifingRakip;
+  durum?: PremiumBrifingDurum;
+  sonuclar?: PremiumBultenSonuclar;
+  sans?: PremiumBultenSans;
+  seyir?: PremiumBultenSeyir;
+  fikstur?: PremiumBultenFikstur;
+  yildiz?: PremiumBultenYildiz;
+}
+
+/** HAZIR gövdesi (uygulamanınki) + panelde satırın `durum`'u ve `baslikKaynagi`. */
+export interface PremiumBrifingIcerik {
+  id: number;
+  durum?: string;
+  kunye?: PremiumBrifingKunye | null;
+  baslik?: string;
+  giris?: string;
+  bolumler?: PremiumBrifingBolumleri;
+  /** Yazılmayan bölüm → Türkçe gerekçe (brifingin `bolumler.eksikler` BÖLÜMÜNDEN ayrı). */
+  eksikler?: Record<string, string>;
+  uretildi?: string;
+  /** MODEL | KOD (modelin başlığı düştüyse kodun başlığı). */
+  baslikKaynagi?: string;
+}
+
+/** Üretim defteri satırı (`premium_rehber_uretim`, tür BRIFING | BULTEN). */
+export interface PremiumBrifingDefterSatiri {
+  zaman: string;
+  basarili: boolean;
+  /** FAVORI | LIG | ELLE | YENIDEN */
+  sebep?: string | null;
+  model?: string | null;
+  girdiToken?: number | null;
+  ciktiToken?: number | null;
+  maliyet?: number | null;
+  sureMs?: number | null;
+  hata?: string | null;
+  isteyen?: string | null;
+  /** BRIFING | BULTEN */
+  tur?: string | null;
+}
+
+export interface PremiumBrifingDetayi {
+  satir: PremiumBrifingSatiri;
+  kunye?: PremiumBrifingKunye | null;
+  /** Veri hesaplanmışsa (gizliye rağmen); bekleyen ya da verisi olmayan satırda yok. */
+  icerik?: PremiumBrifingIcerik | null;
+  defter: PremiumBrifingDefterSatiri[];
+}
+
+export interface PremiumBrifingUretYaniti {
+  kuyrukta: boolean;
+  id: number;
+  /** Elle üretimde: yeni satır mı açıldı (yoksa var olan satır yeniden üretime işaretlendi). */
   yeni?: boolean;
   mesaj: string;
 }
