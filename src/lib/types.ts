@@ -2266,6 +2266,8 @@ export interface PremiumOzet {
     bugunCanliOzet?: number;
     /** V115: bugün yazılan maç sonu analizi (kesin biten maçlar; eski sunucuda yok). */
     bugunMacAnalizi?: number;
+    /** V118: bugün yazılan transfer etki raporu (başarılı üretim, Türkiye günü; eski sunucuda yok). */
+    bugunTransfer?: number;
   };
   gunluk: {
     gun: string;
@@ -2284,6 +2286,8 @@ export interface PremiumOzet {
     /** V115: canlı özet ve maç analizi maliyeti (eski sunucuda yok; `maliyet` ikisini zaten içeriyor). */
     maliyetCanliOzet?: number;
     maliyetMacAnalizi?: number;
+    /** V118: transfer etki raporlarının maliyeti (eski sunucuda yok; `maliyet` bunu zaten içeriyor). */
+    maliyetTransfer?: number;
   }[];
   karne: { son30?: PremiumKarneDonemi; tum?: PremiumKarneDonemi };
   /** Katman 4: yapay zekânın olasılığı istatistik modelinden en çok kaç puan ayrılabilir (eski sunucuda yok). */
@@ -2522,6 +2526,8 @@ export interface PremiumOlcum {
     /** V115: "Ne kaçırdım?" canlı özeti ve maç sonu analizi (eski sunucuda yok). */
     canliOzet?: PremiumYorumOlcumu;
     macAnalizi?: PremiumYorumOlcumu;
+    /** V118: transfer etki raporları (eski sunucuda yok). */
+    transfer?: PremiumYorumOlcumu;
   };
 }
 
@@ -2678,7 +2684,7 @@ export interface PremiumKarsilastirmaYorumu extends PremiumYorumOrtak {
   bAd?: string | null;
 }
 
-export type PremiumBildirimTuru = "REHBER" | "KADRO" | "OLASILIK" | "MAC_ANALIZI";
+export type PremiumBildirimTuru = "REHBER" | "KADRO" | "OLASILIK" | "MAC_ANALIZI" | "TRANSFER";
 
 /** V105: favori takım bildirimleri defteri. */
 export interface PremiumBildirimDefteri {
@@ -2691,7 +2697,15 @@ export interface PremiumBildirimDefteri {
     macBasina: number;
   };
   /** V115: `macAnalizi` = maç analizi bildirimini tanıyan (1.0.123+) ve açık tutan hesap (eski sunucuda yok). */
-  kayitli: { toplam: number; rehber: number; kadro: number; olasilik: number; macAnalizi?: number };
+  kayitli: {
+    toplam: number;
+    rehber: number;
+    kadro: number;
+    olasilik: number;
+    macAnalizi?: number;
+    /** V118: "Transfer raporu hazır" bildirimini tanıyan ve açık tutan hesap (eski sunucuda yok). */
+    transferRaporu?: number;
+  };
   /** V115 öncesi sunucuda MAC_ANALIZI anahtarı yok. */
   son24Saat: Partial<Record<PremiumBildirimTuru, number>>;
   son30Gun: Partial<Record<PremiumBildirimTuru, number>>;
@@ -2707,6 +2721,8 @@ export interface PremiumBildirimDefteri {
     id?: number;
     userId?: number;
     kullaniciAdi?: string | null;
+    /** V118: yalnız TRANSFER satırında, "trr:<rapor kimliği>" (maçı yok, `macId` 0). */
+    hedef?: string | null;
   }[];
 }
 
@@ -3435,4 +3451,327 @@ export interface PremiumMacAnaliziDetayi {
   /** Gizliye rağmen gelir; hiç üretilmediyse (bekliyor, verisiz, hedef dışı) yok. */
   analiz?: PremiumMacAnalizi | null;
   defter: PremiumMacAnaliziDefterSatiri[];
+}
+
+// ---- TRANSFER ETKİ RAPORU (V118, `/api/v1/admin/premium/transfer-raporlari`) ----
+
+/** Sunucunun satır durumu (BEKLIYOR + ISLENIYOR "bekliyor" süzgecinde birlikte). */
+export type PremiumTransferRaporuDurumu = "BEKLIYOR" | "ISLENIYOR" | "HAZIR" | "HATA" | "VERISIZ";
+export type PremiumTransferRaporuSuzgeci = "TUMU" | "HAZIR" | "BEKLIYOR" | "HATA" | "VERISIZ" | "GIZLI";
+
+/** Kodun hükümleri (liste satırında yalnız yazılmış olanlar). */
+export interface PremiumTransferHukum {
+  /** KIRALIK | BEDELSIZ | UCUZ | DEGERINDE | PAHALI | BILINMIYOR */
+  bedel?: string;
+  /** ILK_11_ADAYI | ROTASYON | DERINLIK | BILINMIYOR */
+  rol?: string;
+  /** DUSUK | ORTA | YUKSEK */
+  sakatlikRiski?: string;
+}
+
+/** Panelin liste satırı (liste ve ayrıntı aynı biçim). Null alan yazılmaz. */
+export interface PremiumTransferRaporuSatiri {
+  id: number;
+  oyuncuId: number;
+  oyuncu?: string;
+  takimId: number;
+  takim?: string;
+  eskiTakim?: string;
+  ligId?: number;
+  lig?: string;
+  /** 1 Kiralık · 3 Transfer · 7 İmzaladı */
+  tur: number;
+  bedelMetni?: string;
+  transferTarihi?: string;
+  /** LIG | TAKIM | ELLE */
+  sebep: string;
+  durum: PremiumTransferRaporuDurumu | string;
+  gizli: boolean;
+  /** Panelden yeniden üretim istendi; HAZIR içerik yenisi yazılana kadar kalır. */
+  yeniden: boolean;
+  deneme: number;
+  hata?: string;
+  uretildi?: string;
+  toplamMaliyet?: number | null;
+  bildirimZamani?: string;
+  bildirimSayisi?: number;
+  baslik?: string;
+  hukum?: PremiumTransferHukum;
+  olusturuldu?: string;
+}
+
+export interface PremiumTransferRaporuListesi {
+  sayilar: {
+    bugunAcilan: number;
+    bugunHazir: number;
+    tavan: number;
+    hazir: number;
+    hata: number;
+    bekliyor: number;
+    verisiz: number;
+    gizli: number;
+  };
+  satirlar: PremiumTransferRaporuSatiri[];
+  /** Yalnız sonraki sayfa varken: son satırın kimliği (`oncesi` olarak geri gider). */
+  sonraki?: number;
+}
+
+export interface PremiumTransferTakim {
+  id?: number;
+  ad?: string;
+  logo?: string;
+  lig?: { id?: number; ad?: string; logo?: string } | null;
+}
+
+export interface PremiumTransferKunye {
+  oyuncu?: {
+    id?: number;
+    ad?: string;
+    foto?: string;
+    yas?: number;
+    mevki?: string;
+    mevkiAdi?: string;
+    uyruk?: { ad?: string; bayrak?: string } | null;
+  } | null;
+  eski?: PremiumTransferTakim | null;
+  yeni?: PremiumTransferTakim | null;
+  tur?: number;
+  turAdi?: string;
+  tarih?: string;
+  bedel?: number;
+  bedelMetni?: string;
+}
+
+export interface PremiumTransferDegerNoktasi {
+  tarih?: string;
+  deger?: number;
+}
+
+export interface PremiumTransferBedel {
+  hukum?: string;
+  oran?: number;
+  bedel?: number;
+  bedelMetni?: string;
+  birim?: string;
+  tarihtekiDeger?: number;
+  tarihtekiDegerBirim?: string;
+  guncelDeger?: number;
+  guncelTarih?: string;
+  oncekiDeger?: number;
+  degisimYuzde?: number;
+  /** YUKSELIYOR | DUSUYOR | SABIT | BILINMIYOR */
+  seyir?: string;
+  zirve?: PremiumTransferDegerNoktasi | null;
+  gecmis?: PremiumTransferDegerNoktasi[];
+}
+
+export interface PremiumTransferKalem {
+  kod?: string;
+  ad?: string;
+  /** Etkin yüzdelik (düşük iyi kalemde 100 − değer). */
+  yuzdelik?: number;
+  doksanda?: number;
+  dusukIyi?: boolean;
+}
+
+export interface PremiumTransferGucluZayif {
+  sezonId?: number;
+  sezonAd?: string;
+  ligAd?: string;
+  takimAd?: string;
+  mevki?: string;
+  havuzBoyu?: number;
+  dakika?: number;
+  guclu?: PremiumTransferKalem[];
+  zayif?: PremiumTransferKalem[];
+}
+
+export interface PremiumTransferFormSezonu {
+  sezonAd?: string;
+  ligAd?: string;
+  takimAd?: string;
+  takimLogo?: string;
+  mac?: number;
+  ilkOnbir?: number;
+  dakika?: number;
+  gol?: number;
+  asist?: number;
+  puan?: number;
+}
+
+export interface PremiumTransferForm {
+  /** YUKSELIYOR | DUSUYOR | SABIT | BILINMIYOR */
+  egilim?: string;
+  puanFarki?: number;
+  sezonlar?: PremiumTransferFormSezonu[];
+}
+
+export interface PremiumTransferSakatlikKaydi {
+  tur?: number;
+  turAdi?: string;
+  yil?: string;
+  sebep?: string;
+  sebepEn?: string;
+  baslangic?: string;
+  bitis?: string;
+  kacirilanGun?: number;
+  kacirilanMac?: number;
+}
+
+export interface PremiumTransferSakatlik {
+  /** DUSUK | ORTA | YUKSEK */
+  risk?: string;
+  sayi?: number;
+  toplamGun?: number;
+  kacirilanMac?: number;
+  enUzun?: { sebep?: string; gun?: number; baslangic?: string } | null;
+  suAnSakat?: boolean;
+  cezaSayisi?: number;
+  pencereGun?: number;
+  kayitlar?: PremiumTransferSakatlikKaydi[];
+}
+
+export interface PremiumTransferRakip {
+  id?: number;
+  ad?: string;
+  foto?: string;
+  yas?: number;
+  deger?: number;
+  birim?: string;
+  dakika?: number;
+  mac?: number;
+}
+
+export interface PremiumTransferRakipler {
+  mevki?: string;
+  mevkiAdi?: string;
+  sezonAd?: string;
+  /** ILK_11_ADAYI | ROTASYON | DERINLIK | BILINMIYOR */
+  rol?: string;
+  ilk11Kontenjani?: number;
+  mevkiSayisi?: number;
+  degerSirasi?: number;
+  enCokOynayan?: { id?: number; ad?: string; mac?: number; dakika?: number } | null;
+  oyuncular?: PremiumTransferRakip[];
+}
+
+export interface PremiumTransferKatkiKalemi {
+  kod?: string;
+  ad?: string;
+  oyuncu?: number;
+  rakip?: number;
+  farkYuzde?: number;
+  dusukIyi?: boolean;
+}
+
+export interface PremiumTransferKatki {
+  sezonAd?: string;
+  ligAd?: string;
+  yeniSezonAd?: string;
+  yeniLigAd?: string;
+  ligFarki?: boolean;
+  ortakKalem?: number;
+  rakipSayisi?: number;
+  artilar?: PremiumTransferKatkiKalemi[];
+  eksiler?: PremiumTransferKatkiKalemi[];
+}
+
+/** Raporun gövdesi (uygulamanın HAZIR gövdesi + panelde `durum` ve `baslikKaynagi`). Boş bölüm yazılmaz. */
+export interface PremiumTransferRaporu {
+  id: number;
+  durum?: string;
+  kunye?: PremiumTransferKunye | null;
+  baslik?: string;
+  ozet?: string;
+  bedel?: PremiumTransferBedel | null;
+  gucluZayif?: PremiumTransferGucluZayif | null;
+  form?: PremiumTransferForm | null;
+  sakatlik?: PremiumTransferSakatlik | null;
+  rakipler?: PremiumTransferRakipler | null;
+  katki?: PremiumTransferKatki | null;
+  /** Modelin bölüm başına tek cümlesi (yalnız eşleşen ve hükümle çelişmeyenler). */
+  yorumlar?: Partial<Record<"bedel" | "gucluZayif" | "sakatlik" | "rakipler" | "katki", string>>;
+  /** Yazılmayan bölüm → Türkçe gerekçe. */
+  eksikler?: Record<string, string>;
+  uretildi?: string;
+  /** MODEL | KOD (model başlığı düştüyse kodun başlığı). */
+  baslikKaynagi?: string;
+}
+
+/** Transfer raporunun üretim defteri satırı (`premium_rehber_uretim`, tür TRANSFER). */
+export interface PremiumTransferDefterSatiri {
+  zaman: string;
+  basarili: boolean;
+  /** LIG | TAKIM | ELLE | YENIDEN */
+  sebep?: string | null;
+  model?: string | null;
+  girdiToken?: number | null;
+  ciktiToken?: number | null;
+  maliyet?: number | null;
+  sureMs?: number | null;
+  hata?: string | null;
+  isteyen?: string | null;
+}
+
+export interface PremiumTransferRaporuDetayi {
+  satir: PremiumTransferRaporuSatiri;
+  kunye?: PremiumTransferKunye | null;
+  /** Veri hesaplanmışsa (gizliye rağmen); bekliyor / verisiz satırda yok. */
+  rapor?: PremiumTransferRaporu | null;
+  defter: PremiumTransferDefterSatiri[];
+}
+
+export interface PremiumTransferUretYaniti {
+  kuyrukta: boolean;
+  id: number;
+  /** Elle üretimde: yeni satır mı açıldı (yoksa var olan rapor yeniden üretime işaretlendi). */
+  yeni?: boolean;
+  mesaj: string;
+}
+
+// ---- ORANLAR (`/api/v1/admin/oranlar/*`; ayrıntılı oyunlar V117) ----
+
+export interface OranSporDurumu {
+  spor: string;
+  programda: number;
+  fiksturde: number;
+  eslesen: number;
+  eslesmeyen: string[];
+}
+
+/** V117: ayrıntılı oranların ("Tüm oranlar") sayaçları (eski sunucuda yok). */
+export interface OranDetayDurumu {
+  bugunIstek: number;
+  bugunKredi: number;
+  tavan: number;
+  acik: boolean;
+  macSayisi: number;
+  sonCekim?: string | null;
+  sonHata?: string | null;
+  sonHataAni?: string | null;
+  ucusta: number;
+}
+
+export interface OranDurumu {
+  sonTazeleme?: string | null;
+  /** Sayacın Türkiye günü (YYYY-AA-GG). */
+  gun: string;
+  bugunIstek: number;
+  bugunKredi: number;
+  gunlukIstekTavani: number;
+  sonTurMac: number;
+  sonTurEslesen: number;
+  sonHata?: string | null;
+  sonHataAni?: string | null;
+  sporlar?: OranSporDurumu[] | null;
+  detay?: OranDetayDurumu | null;
+}
+
+/** V117: ayrıntılarda görülen oyun (adlar sağlayıcının). */
+export interface OranOyunu {
+  ad: string;
+  spor: string;
+  macSayisi: number;
+  gruplar: string[];
+  secenekler: string[];
 }

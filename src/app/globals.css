@@ -4840,3 +4840,11 @@ td .switch {
     gap: 10px;
   }
 }
+
+/* Başka sayfadan bağlantıyla açılan ayar satırı (Uygulama Ayarları `#ayar-<anahtar>`): kısa süre işaretli. */
+.ayar-vurgu {
+  outline: 2px solid var(--brand);
+  outline-offset: 6px;
+  border-radius: 6px;
+  transition: outline-color 0.3s;
+}

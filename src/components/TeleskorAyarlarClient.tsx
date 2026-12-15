@@ -70,6 +70,20 @@ export default function TeleskorAyarlarClient({
     void yukle();
   }, [yukle]);
 
+  // Başka sayfadan bir ayarın satırına bağlantı (`#ayar-<anahtar>`, ör. Oranlar → günlük tavan): satırlar
+  // yüklenince ona kay ve kısa bir süre işaretle (tarayıcının kendi kaydırması satırlar gelmeden olup bitiyor).
+  useEffect(() => {
+    if (yukleniyor) return;
+    const iz = window.location.hash;
+    if (!iz.startsWith("#ayar-")) return;
+    const el = document.getElementById(decodeURIComponent(iz.slice(1)));
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    el.classList.add("ayar-vurgu");
+    const t = setTimeout(() => el.classList.remove("ayar-vurgu"), 2500);
+    return () => clearTimeout(t);
+  }, [yukleniyor]);
+
   const gruplar = useMemo(() => {
     if (anahtarlar) {
       const secilen = anahtarlar
@@ -168,6 +182,7 @@ export default function TeleskorAyarlarClient({
                   return (
                     <div
                       key={a.anahtar}
+                      id={`ayar-${a.anahtar}`}
                       className="mobil-tek-sutun"
                       style={{
                         display: "grid",
@@ -176,6 +191,7 @@ export default function TeleskorAyarlarClient({
                         alignItems: "start",
                         paddingBottom: 12,
                         borderBottom: "1px solid var(--border, #e5e7eb)",
+                        scrollMarginTop: 96,
                       }}
                     >
                       <div>

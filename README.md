@@ -38,7 +38,7 @@ Yerel api-1'de hazır yönetici: `serhatadmin` (DevDataSeeder).
 ## Sayfalar
 
 Genel (Sistem Sağlığı) · İçerik (Haberler, Duyurular, Sürüm Notları, Maç
-Özeti) · Spor verisi (Öne Çıkan Ligler, Kadro Masası, TV Kanalı Düzeltme, Veri
+Özeti) · Spor verisi (Öne Çıkan Ligler, Kadro Masası, TV Kanalı Düzeltme, Oranlar, Veri
 Düzeltme, Çeviri Düzeltme) · Üyeler ve topluluk (Üyeler, Kitle, Destek, Sohbet/Akış
 Şikayetleri) · Tele Puan (Market, Siparişler) · Sistem (Uygulama Ayarları,
 Sözleşmeler, Denetim Kaydı, Motor, Panel Ayarları).

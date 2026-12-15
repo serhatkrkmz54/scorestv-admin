@@ -5,7 +5,7 @@ import { teleskorAdmin, teleskorResponse } from "@/lib/teleskor-guard";
 
 /**
  * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99, V100, V101, katman 4, V102,
- * V104-V107, V109, V113, V115).
+ * V104-V107, V109, V113, V115, V118).
  *
  * Kural api-1'de (gerekçe, süre, denetim kaydı); burası yalnız yöneticiyi
  * doğrular ve İZİNLİ yöntem + yol çiftlerini geçirir. Listede olmayan her
@@ -73,6 +73,12 @@ const IZINLI: { yontem: string; kalip: RegExp }[] = [
   { yontem: "GET", kalip: new RegExp(`^mac-analizleri/${KIMLIK}$`) },
   { yontem: "POST", kalip: new RegExp(`^mac-analizleri/${KIMLIK}/uret$`) },
   { yontem: "PUT", kalip: new RegExp(`^mac-analizleri/${KIMLIK}/gizli$`) },
+  // V118: transfer etki raporları (liste, ayrıntı, oyuncu kimliğiyle elle üretim, yeniden üretim, gizle / yayına al).
+  { yontem: "GET", kalip: /^transfer-raporlari$/ },
+  { yontem: "GET", kalip: new RegExp(`^transfer-raporlari/${KIMLIK}$`) },
+  { yontem: "POST", kalip: /^transfer-raporlari\/uret$/ },
+  { yontem: "POST", kalip: new RegExp(`^transfer-raporlari/${KIMLIK}/yeniden$`) },
+  { yontem: "PUT", kalip: new RegExp(`^transfer-raporlari/${KIMLIK}/gizli$`) },
 ];
 
 /** Yol başına geçirilen sorgu parametreleri (başkası atılır). */
@@ -92,6 +98,7 @@ const SORGU: Record<string, string[]> = {
   "satin-almalar/bildirimler": ["adet"],
   "canli-ozetler": ["sayfa", "boyut", "macId"],
   "mac-analizleri": ["filtre", "sayfa", "boyut"],
+  "transfer-raporlari": ["durum", "q", "oncesi", "boyut"],
 };
 
 type Baglam = { params: Promise<{ yol: string[] }> };

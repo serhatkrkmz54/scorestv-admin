@@ -14,7 +14,8 @@ import { Kutu, kutuSinifi, okumaHatasi, sayi, tarih } from "./ortak";
  * bildirimler en yeni önce, türe göre süzülür. Bildirim YALNIZ uygulamanın
  * 1.0.106+ sürümünün kaydettirdiği hesaba gider. V115: "Maç analizi hazır"
  * (MAC_ANALIZI) — yalnız 1.0.123+ uygulamanın tanıdığını bildirdiği hesaba;
- * eski api-1'de tür ve sayacı yok (kutu ve süzgeç düğmesi çizilmez).
+ * eski api-1'de tür ve sayacı yok (kutu ve süzgeç düğmesi çizilmez). V118: "Transfer raporu hazır" (TRANSFER) —
+ * maçı yok (`macId` 0), satırda `hedef: "trr:<rapor>"`; "Rapor #…" Transfer raporları sekmesinde o raporu açar.
  */
 const BOYUT = 50;
 
@@ -23,9 +24,10 @@ const TUR_ADI: Record<PremiumBildirimTuru, string> = {
   KADRO: "Kilit oyuncu ilk 11'de yok",
   OLASILIK: "Kazanma olasılığı değişti",
   MAC_ANALIZI: "Maç analizi hazır",
+  TRANSFER: "Transfer raporu hazır",
 };
 
-const TURLER: PremiumBildirimTuru[] = ["REHBER", "KADRO", "OLASILIK", "MAC_ANALIZI"];
+const TURLER: PremiumBildirimTuru[] = ["REHBER", "KADRO", "OLASILIK", "MAC_ANALIZI", "TRANSFER"];
 
 const AYARLAR = [
   "premium_bildirim_acik",
@@ -35,9 +37,21 @@ const AYARLAR = [
   "premium_bildirim_olasilik_esik",
   "premium_bildirim_olasilik_mac",
   "premium_bildirim_mac_analizi",
+  "premium_bildirim_transfer",
 ];
 
-export default function BildirimlerSekmesi() {
+/** "trr:<rapor kimliği>" → kimlik (V118 transfer bildirimi); başka hedef null. */
+function transferRaporu(hedef?: string | null): number | null {
+  const m = /^trr:(\d{1,12})$/.exec(hedef ?? "");
+  return m ? Number(m[1]) : null;
+}
+
+export default function BildirimlerSekmesi({
+  transferRaporuAc,
+}: {
+  /** Transfer raporları sekmesini o raporun ayrıntısıyla açar (verilmezse "Rapor #…" düz yazı). */
+  transferRaporuAc?: (id: number) => void;
+} = {}) {
   const [tur, setTur] = useState<PremiumBildirimTuru | null>(null);
   const [sayfa, setSayfa] = useState(0);
   const [surum, setSurum] = useState(0);
@@ -69,7 +83,8 @@ export default function BildirimlerSekmesi() {
   // Sunucunun saydığı türler (V115 öncesinde MAC_ANALIZI yok); yanıt yokken hepsi.
   const turler = d ? TURLER.filter((t) => t in d.son24Saat) : TURLER;
   const macAnaliziKayitli = d?.kayitli.macAnalizi;
-  const kutuSayisi = 1 + turler.length + (macAnaliziKayitli != null ? 1 : 0);
+  const transferKayitli = d?.kayitli.transferRaporu;
+  const kutuSayisi = 1 + turler.length + (macAnaliziKayitli != null ? 1 : 0) + (transferKayitli != null ? 1 : 0);
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -95,6 +110,13 @@ export default function BildirimlerSekmesi() {
               baslik="Maç analizi bildirimi açık"
               deger={sayi(macAnaliziKayitli)}
               ipucu="1.0.123 ve sonrası uygulamada tanıyan ve açık tutan hesap"
+            />
+          )}
+          {transferKayitli != null && (
+            <Kutu
+              baslik="Transfer bildirimi açık"
+              deger={sayi(transferKayitli)}
+              ipucu="Transfer bildirimini tanıdığını bildiren uygulamada açık tutan hesap"
             />
           )}
         </div>
@@ -140,28 +162,43 @@ export default function BildirimlerSekmesi() {
                   <th>Tür</th>
                   <th>Üye</th>
                   <th>Bildirim</th>
-                  <th>Maç</th>
+                  <th>Maç / rapor</th>
                 </tr>
               </thead>
               <tbody>
-                {d.bildirimler.map((b, i) => (
-                  <tr key={b.id ?? i}>
-                    <td style={{ whiteSpace: "nowrap" }}>{tarih(b.zaman)}</td>
-                    <td>{TUR_ADI[b.tur as PremiumBildirimTuru] ?? b.tur}</td>
-                    <td>
-                      {b.kullaniciAdi ? `@${b.kullaniciAdi}` : "silinmiş hesap"}
-                      {b.userId != null && <div className="cell-sub">#{b.userId}</div>}
-                    </td>
-                    <td>
-                      {b.baslik}
-                      {b.metin && <div className="cell-sub">{b.metin}</div>}
-                    </td>
-                    <td>
-                      #{b.macId}
-                      {b.takimId ? <div className="cell-sub">takım #{b.takimId}</div> : null}
-                    </td>
-                  </tr>
-                ))}
+                {d.bildirimler.map((b, i) => {
+                  const rapor = b.tur === "TRANSFER" ? transferRaporu(b.hedef) : null;
+                  return (
+                    <tr key={b.id ?? i}>
+                      <td style={{ whiteSpace: "nowrap" }}>{tarih(b.zaman)}</td>
+                      <td>{TUR_ADI[b.tur as PremiumBildirimTuru] ?? b.tur}</td>
+                      <td>
+                        {b.kullaniciAdi ? `@${b.kullaniciAdi}` : "silinmiş hesap"}
+                        {b.userId != null && <div className="cell-sub">#{b.userId}</div>}
+                      </td>
+                      <td>
+                        {b.baslik}
+                        {b.metin && <div className="cell-sub">{b.metin}</div>}
+                      </td>
+                      <td>
+                        {rapor == null ? (
+                          b.macId ? `#${b.macId}` : "—"
+                        ) : transferRaporuAc ? (
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            style={{ padding: "2px 8px" }}
+                            onClick={() => transferRaporuAc(rapor)}
+                          >
+                            Rapor #{rapor}
+                          </button>
+                        ) : (
+                          `Rapor #${rapor}`
+                        )}
+                        {b.takimId ? <div className="cell-sub">takım #{b.takimId}</div> : null}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

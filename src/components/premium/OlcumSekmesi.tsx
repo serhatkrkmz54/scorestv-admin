@@ -147,10 +147,12 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
   // V115: "Ne kaçırdım?" canlı özeti ve maç sonu analizi (eski api-1'de alan yok, kutu çizilmez).
   const canliOzet = o?.yorumlar.canliOzet ?? null;
   const macAnalizi = o?.yorumlar.macAnalizi ?? null;
-  // Kutu sayısı 4-8: tek kutuluk sıra kalmasın (5 beşerli, 6 üçerli, 8 dörtlü).
-  const yorumKutusu = 4 + [dosya, kupon, canliOzet, macAnalizi].filter((x) => x != null).length;
+  // V118: transfer etki raporları (eski api-1'de alan yok, kutu çizilmez).
+  const transfer = o?.yorumlar.transfer ?? null;
+  // Kutu sayısı 4-9: tek kutuluk sıra kalmasın (5 beşerli, 6 ve 9 üçerli, 8 dörtlü).
+  const yorumKutusu = 4 + [dosya, kupon, canliOzet, macAnalizi, transfer].filter((x) => x != null).length;
   const yorumSinifi = kutuSinifi(yorumKutusu);
-  const v115 = !!canliOzet || !!macAnalizi;
+  const v115 = !!canliOzet || !!macAnalizi || !!transfer;
   // api-1 10 Ara: lig satırında başlamış rehber sayıları; yoksa "okunmuyor" eski kuralla, açıklama eski metin.
   const baslamisAlani = !!o?.ligler.some((l) => l.basladiRehber != null && l.okunanBasladi != null);
 
@@ -283,6 +285,15 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                 }`}
               />
             )}
+            {transfer && (
+              <Kutu
+                baslik="Transfer raporu"
+                deger={sayi(transfer.adet)}
+                ipucu={`etki raporu · ${sayi(transfer.hata ?? 0)} hata · ${dolar(transfer.maliyet, 3)}${
+                  transfer.adet > 0 ? ` · rapor başına ${dolar(transfer.maliyet / transfer.adet, 4)}` : ""
+                }`}
+              />
+            )}
             <Kutu
               baslik={
                 v115
@@ -302,7 +313,8 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                   (dosya?.maliyet ?? 0) +
                   (kupon?.maliyet ?? 0) +
                   (canliOzet?.maliyet ?? 0) +
-                  (macAnalizi?.maliyet ?? 0),
+                  (macAnalizi?.maliyet ?? 0) +
+                  (transfer?.maliyet ?? 0),
                 3,
               )}
               ipucu={

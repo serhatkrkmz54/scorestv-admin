@@ -38,6 +38,7 @@ const BASLIKLAR: [string, string][] = [
   ["/teleskor/one-cikan-ligler", "Öne Çıkan Ligler"],
   ["/teleskor/kadro", "Kadro Masası"],
   ["/teleskor/tv", "TV Kanalı Düzeltme"],
+  ["/teleskor/oranlar", "Oranlar"],
   ["/teleskor/veri", "Veri Düzeltme"],
   ["/teleskor/oyuncu-duzenleme", "Oyuncu Profili"],
   ["/teleskor/ceviri", "Çeviri Düzeltme"],

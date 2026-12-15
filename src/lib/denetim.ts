@@ -136,6 +136,7 @@ export const OLAY_TR: Record<string, string> = {
   PREMIUM_ODEME_YONETILDI: "Premium mağaza aboneliğine yönetici işlemi",
   PREMIUM_CANLI_OZET_SILINDI: "Premium canlı özet silindi",
   PREMIUM_MAC_ANALIZI_YONETILDI: "Premium maç analizi yönetildi",
+  PREMIUM_TRANSFER_RAPORU_YONETILDI: "Premium transfer etki raporu yönetildi",
 
   // Bakım
   AUDIT_LOG_PRUNED: "Eski kayıtlar silindi",
@@ -211,6 +212,7 @@ export const YONETICI_OLAYLARI = [
   "PREMIUM_ODEME_YONETILDI",
   "PREMIUM_CANLI_OZET_SILINDI",
   "PREMIUM_MAC_ANALIZI_YONETILDI",
+  "PREMIUM_TRANSFER_RAPORU_YONETILDI",
   "BILDIRIM_UZLASTIRILDI",
   "SAYAC_SIFIRLANDI",
   "AUDIT_LOG_VIEWED",
@@ -253,6 +255,7 @@ export const KONU_TR: Record<string, string> = {
   "premium-dosya": "Premium takım dosyası",
   "premium-soru": "Premium sorusu",
   "premium-kupon": "Premium kupon yorumu",
+  "premium-transfer": "Premium transfer raporu",
   takim: "Takım",
 };
 

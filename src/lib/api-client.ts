@@ -26,6 +26,13 @@ import type {
   PremiumMacAnaliziDetayi,
   PremiumMacAnaliziSatiri,
   PremiumMacAnaliziSuzgeci,
+  PremiumTransferRaporuDetayi,
+  PremiumTransferRaporuListesi,
+  PremiumTransferRaporuSatiri,
+  PremiumTransferRaporuSuzgeci,
+  PremiumTransferUretYaniti,
+  OranDurumu,
+  OranOyunu,
   PremiumYarismaHaftasi,
   PremiumAnket,
   PremiumAnketListesi,
@@ -1193,6 +1200,60 @@ export async function apiPremiumMacAnaliziGizle(
   return parse<PremiumMacAnaliziSatiri>(res);
 }
 
+/**
+ * V118: transfer etki raporları — sayaçlar ve süzgeçli, İMLEÇLİ sayfa (`oncesi` = önceki sayfanın `sonraki`'si;
+ * `q` oyuncu ya da takım adı, en çok 60 karakter). Eski api-1'de uç yok (404).
+ */
+export async function apiPremiumTransferRaporlari(p: {
+  durum: PremiumTransferRaporuSuzgeci;
+  q?: string | null;
+  oncesi?: number | null;
+  boyut?: number;
+}): Promise<PremiumTransferRaporuListesi> {
+  const q = new URLSearchParams({ durum: p.durum, boyut: String(p.boyut ?? 50) });
+  if (p.q) q.set("q", p.q);
+  if (p.oncesi != null) q.set("oncesi", String(p.oncesi));
+  const res = await fetch(`/api/teleskor/premium/transfer-raporlari?${q}`, { cache: "no-store" });
+  return parse<PremiumTransferRaporuListesi>(res);
+}
+
+/** V118: bir transfer raporu — satır, rapor (gizliye rağmen) ve üretim defteri; yoksa 404. */
+export async function apiPremiumTransferRaporu(id: number): Promise<PremiumTransferRaporuDetayi> {
+  const res = await fetch(`/api/teleskor/premium/transfer-raporlari/${id}`, { cache: "no-store" });
+  return parse<PremiumTransferRaporuDetayi>(res);
+}
+
+/**
+ * V118: oyuncunun son 365 gündeki gelen transferi (takım verilirse ona) için raporu şimdi (yeniden) üret — 202.
+ * Transfer yoksa 404; panel kapalı, Claude anahtarı yok ya da rapor şu an üretiliyorsa 409.
+ */
+export async function apiPremiumTransferRaporuUret(
+  oyuncuId: number,
+  takimId: number | null,
+  reason: string,
+): Promise<PremiumTransferUretYaniti> {
+  const govde: Record<string, unknown> = { oyuncuId, reason };
+  if (takimId != null) govde.takimId = takimId;
+  const res = await fetch(`/api/teleskor/premium/transfer-raporlari/uret`, jsonInit("POST", govde));
+  return parse<PremiumTransferUretYaniti>(res);
+}
+
+/** V118: raporu yeniden üret — 202; HAZIR içerik yenisi yazılana kadar uygulamada kalır. */
+export async function apiPremiumTransferRaporuYeniden(id: number, reason: string): Promise<PremiumTransferUretYaniti> {
+  const res = await fetch(`/api/teleskor/premium/transfer-raporlari/${id}/yeniden`, jsonInit("POST", { reason }));
+  return parse<PremiumTransferUretYaniti>(res);
+}
+
+/** V118: raporu gizle / yayına al (gizli rapor uygulamada yok). Yanıt güncel satır. */
+export async function apiPremiumTransferRaporuGizle(
+  id: number,
+  gizli: boolean,
+  reason: string,
+): Promise<PremiumTransferRaporuSatiri> {
+  const res = await fetch(`/api/teleskor/premium/transfer-raporlari/${id}/gizli`, jsonInit("PUT", { gizli, reason }));
+  return parse<PremiumTransferRaporuSatiri>(res);
+}
+
 /** V107: haftalık yarışmanın bir haftası (hafta = o haftanın herhangi bir günü, YYYY-MM-DD; boşsa bu hafta). */
 export async function apiPremiumYarisma(hafta: string | null): Promise<PremiumYarismaHaftasi> {
   const p = new URLSearchParams();
@@ -2319,4 +2380,30 @@ export async function apiPremiumSatinAlmaYenile(id: number, reason: string): Pro
 export async function apiPremiumAppleTest(sandbox: boolean, reason: string): Promise<{ istendi: boolean; ortam: string }> {
   const res = await fetch(`/api/teleskor/premium/satin-almalar/apple-test`, jsonInit("POST", { sandbox, reason }));
   return parse<{ istendi: boolean; ortam: string }>(res);
+}
+
+// ---- TELESKOR — Oranlar (`/api/v1/admin/oranlar/*`) ----
+
+/**
+ * Oran çekiminin durumu: program (bugünkü istek / kredi / tavan, son tazeleme, son hata, spor başına eşleşme) ve
+ * V117'den beri `detay` (ayrıntılı oranların sayaçları). Oranlar sunucuda kapalıysa (ORAN_ENABLED) uç yok: 404.
+ */
+export async function apiOranDurumu(): Promise<OranDurumu> {
+  const res = await fetch("/api/teleskor/oranlar/durum", { cache: "no-store" });
+  return parse<OranDurumu>(res);
+}
+
+/** Programı şimdi çek (gün başına spor sayısı kadar istek, kredi harcar; eşzamanlı). Yanıt güncel durum. */
+export async function apiOranTazele(): Promise<OranDurumu> {
+  const res = await fetch("/api/teleskor/oranlar/tazele", { method: "POST" });
+  return parse<OranDurumu>(res);
+}
+
+/**
+ * V117: son `gun` (1-30) günde çekilmiş ayrıntılarda görülen oyunlar, en sık önce (en çok 500). Sorgu 5 sn'de
+ * bitmezse 503 (sunucunun mesajı: gün sayısını küçült).
+ */
+export async function apiOranOyunlari(gun: number): Promise<OranOyunu[]> {
+  const res = await fetch(`/api/teleskor/oranlar/oyunlar?gun=${gun}`, { cache: "no-store" });
+  return parse<OranOyunu[]>(res);
 }

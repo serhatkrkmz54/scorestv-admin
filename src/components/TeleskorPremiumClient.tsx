@@ -53,6 +53,7 @@ import YarismaSekmesi from "./premium/YarismaSekmesi";
 import AnketlerSekmesi from "./premium/AnketlerSekmesi";
 import ErkenErisimSekmesi from "./premium/ErkenErisimSekmesi";
 import MacAnalizleriSekmesi from "./premium/MacAnalizleriSekmesi";
+import TransferRaporlariSekmesi from "./premium/TransferRaporlariSekmesi";
 import DosyalarSekmesi, { DosyaHazirlatModal, IstihbaratBolumu, hazirlatMesaji } from "./premium/DosyalarSekmesi";
 import KalibrasyonSekmesi, { OlasilikSiniriNotu, RehberIsabetTablosu } from "./premium/KalibrasyonSekmesi";
 import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, kutuSinifi, sayi, tarih } from "./premium/ortak";
@@ -74,6 +75,8 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, kutuSinifi, sayi, tarih }
  * Koç yorumları (V104) ve Karşılaştırma yorumları (V106): ortak defter, silme ·
  * Canlı özetler (V115 "Ne kaçırdım?" yapay zekâ özeti: aynı defter, maçla süzme, silme) ·
  * Maç analizleri (V115 maç sonu analizi: sayaçlar, süzgeç, ayrıntı, gizle / göster, yeniden ya da maç kimliğiyle üret) ·
+ * Transfer raporları (V118 transfer etki raporu: sayaçlar, süzgeç, arama, imleçli liste, ayrıntı, gizle / göster,
+ * yeniden ya da oyuncu kimliğiyle üret) ·
  * Bildirimler (V105 favori takım bildirimleri, salt okuma) · Haftalık yarışma
  * (V107: sıralama, kazananlar, elle ödeme) · Anketler (V109: yaz, yayımla, kapat, sonuç, yorumlar) · Erken
  * erişim (yalnız Premium'a açık özellikler) · Maç seç (herhangi bir maç için elle üretim; V100 iki takımın dosyası) ·
@@ -95,6 +98,7 @@ type Sekme =
   | "karsilastirma"
   | "canliOzet"
   | "macAnalizi"
+  | "transfer"
   | "bildirimler"
   | "yarisma"
   | "anketler"
@@ -116,6 +120,7 @@ const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "karsilastirma", ad: "Karşılaştırma yorumları" },
   { kod: "canliOzet", ad: "Canlı özetler" },
   { kod: "macAnalizi", ad: "Maç analizleri" },
+  { kod: "transfer", ad: "Transfer raporları" },
   { kod: "bildirimler", ad: "Bildirimler" },
   { kod: "yarisma", ad: "Haftalık yarışma" },
   { kod: "anketler", ad: "Anketler" },
@@ -290,6 +295,13 @@ export default function TeleskorPremiumClient() {
   const [soruMacId, setSoruMacId] = useState<number | null>(null);
   // Ölçüm sekmesinin okunmayan rehber listesinden açılan ayrıntı.
   const [olcumRehber, setOlcumRehber] = useState<number | null>(null);
+  // Bildirimler sekmesindeki "Rapor #…": Transfer raporları sekmesi o raporun ayrıntısıyla açılır.
+  const [transferRapor, setTransferRapor] = useState<number | null>(null);
+
+  function transferRaporunuAc(id: number) {
+    setTransferRapor(id);
+    setSekme("transfer");
+  }
 
   function sorulariGoster(macId: number) {
     setOlcumRehber(null);
@@ -306,7 +318,7 @@ export default function TeleskorPremiumClient() {
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
             takım dosyaları, maliyet, tutma karnesi, okunma ölçümü, &quot;Bu maça sor&quot; soruları ve &quot;Kuponumu
             yorumla&quot;, koç ve karşılaştırma yorumları, &quot;Ne kaçırdım?&quot; canlı özetleri, maç sonu analizleri,
-            favori takım bildirimleri, haftalık tahmin yarışması, anketler, erken erişim,
+            transfer etki raporları, favori takım bildirimleri, haftalık tahmin yarışması, anketler, erken erişim,
             ücretsiz ekranlardaki kancalar ve ücretsiz hak. Her
             değişiklik gerekçe
             ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
@@ -321,6 +333,7 @@ export default function TeleskorPremiumClient() {
             className={`tab ${sekme === s.kod ? "active" : ""}`}
             onClick={() => {
               if (s.kod === "sorular") setSoruMacId(null);
+              if (s.kod === "transfer") setTransferRapor(null);
               setSekme(s.kod);
             }}
           >
@@ -341,7 +354,10 @@ export default function TeleskorPremiumClient() {
       {sekme === "karsilastirma" && <YorumDefteriSekmesi ayar={KARSILASTIRMA_DEFTERI} />}
       {sekme === "canliOzet" && <YorumDefteriSekmesi ayar={CANLI_OZET_DEFTERI} />}
       {sekme === "macAnalizi" && <MacAnalizleriSekmesi />}
-      {sekme === "bildirimler" && <BildirimlerSekmesi />}
+      {sekme === "transfer" && (
+        <TransferRaporlariSekmesi key={transferRapor ?? "tum"} baslangicId={transferRapor} />
+      )}
+      {sekme === "bildirimler" && <BildirimlerSekmesi transferRaporuAc={transferRaporunuAc} />}
       {sekme === "yarisma" && <YarismaSekmesi />}
       {sekme === "anketler" && <AnketlerSekmesi />}
       {sekme === "erken" && <ErkenErisimSekmesi />}
@@ -360,6 +376,8 @@ export default function TeleskorPremiumClient() {
               "açıkken görünür (Satın almalar sekmesinde ödeme kipiyle birlikte de)."}
             {" Ne kaçırdım? ligleri boşken bütün liglerde çalışır; maç analizi ligleri boşken yalnız Premium üyelerin " +
               "favorileri analiz edilir (ikisinin modeli ayrı ayar; Canlı özetler ve Maç analizleri sekmelerinde de)."}
+            {" Transfer raporu ligleri boşken yalnız Premium üyelerin favori takımlarına gelen transferler raporlanır " +
+              "(modeli maç analiziyle ortak; Transfer raporları sekmesinde de)."}
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>
@@ -440,12 +458,21 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
   const kuponKirilimi = o.gunluk.some((g) => g.maliyetKupon != null);
   // V115: canlı özet ve maç analizi maliyeti (eski sunucuda alan yok, sütun çizilmez).
   const canliKirilimi = o.gunluk.some((g) => g.maliyetCanliOzet != null || g.maliyetMacAnalizi != null);
-  // Kutu sayısı (sürüme göre 6-13): tek kutuluk sıra kalmasın (9 üçerli, 10 ve 13 beşerli, 11 dörtlü).
+  // V118: transfer etki raporu maliyeti (eski sunucuda alan yok, sütun çizilmez).
+  const transferKirilimi = o.gunluk.some((g) => g.maliyetTransfer != null);
+  // Kutu sayısı (sürüme göre 6-14): tek kutuluk sıra kalmasın (9 üçerli, 10, 13 ve 14 beşerli, 11 dörtlü).
   const kutuSayisi =
     6 +
-    [s.bugunSoru, s.bugunYorum, s.bugunDosya, s.bugunKupon, s.bugunTadim, s.bugunCanliOzet, s.bugunMacAnalizi].filter(
-      (x) => x != null,
-    ).length;
+    [
+      s.bugunSoru,
+      s.bugunYorum,
+      s.bugunDosya,
+      s.bugunKupon,
+      s.bugunTadim,
+      s.bugunCanliOzet,
+      s.bugunMacAnalizi,
+      s.bugunTransfer,
+    ].filter((x) => x != null).length;
   const kutuIzgarasi = kutuSinifi(kutuSayisi);
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -523,6 +550,9 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         {s.bugunMacAnalizi != null && (
           <Kutu baslik="Bugün maç analizi" deger={sayi(s.bugunMacAnalizi)} ipucu="kesin biten maçlar" />
         )}
+        {s.bugunTransfer != null && (
+          <Kutu baslik="Bugün transfer raporu" deger={sayi(s.bugunTransfer)} ipucu="yazılan etki raporu (Türkiye günü)" />
+        )}
       </div>
 
       <div className="card card-pad">
@@ -594,6 +624,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
                       <th style={{ textAlign: "right" }}>Maç analizi</th>
                     </>
                   )}
+                  {transferKirilimi && <th style={{ textAlign: "right" }}>Transfer</th>}
                 </tr>
               </thead>
               <tbody>
@@ -619,6 +650,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
                         <td style={{ textAlign: "right" }}>{dolar(g.maliyetMacAnalizi, 3)}</td>
                       </>
                     )}
+                    {transferKirilimi && <td style={{ textAlign: "right" }}>{dolar(g.maliyetTransfer, 3)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -630,7 +662,8 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
             Maliyet kırılımı: rehber üretimi · devre arası ve maç sonu yorumu · &quot;Bu maça sor&quot; cevabı
             {dosyaKirilimi ? " · takım dosyası (istihbarat)" : ""}
             {kuponKirilimi ? " · kupon yorumu" : ""}
-            {canliKirilimi ? " · Ne kaçırdım? canlı özeti · maç sonu analizi" : ""}.
+            {canliKirilimi ? " · Ne kaçırdım? canlı özeti · maç sonu analizi" : ""}
+            {transferKirilimi ? " · transfer etki raporu" : ""}.
           </div>
         )}
       </div>
