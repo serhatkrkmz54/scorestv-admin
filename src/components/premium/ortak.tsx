@@ -80,13 +80,14 @@ export function ligListesi(metin: string | null | undefined): number[] {
 
 /**
  * Kutu ızgarasının sınıfı: geniş ekranda tek kutuluk sıra kalmasın. 4'e
- * bölünen sayı dörtlü (varsayılan), 3'e bölünen üçlü, 5'e bölünen ya da 5'le
+ * bölünen sayı dörtlü (varsayılan), 15'e kadar 3'e bölünen üçlü (daha çoğu
+ * üçlüde altı sıra olurdu: 18 → 5 + 5 + 5 + 3), 5'e bölünen ya da 5'le
  * bölümünden 3-4 artan beşli (13 → 5 + 5 + 3), dörtlüde tek kutu artacaksa
  * yine beşli (17 → 5 + 5 + 5 + 2), gerisi dörtlü (11 → 4 + 4 + 3).
  */
 export function kutuSinifi(n: number): string {
   if (n % 4 === 0) return "";
-  if (n % 3 === 0) return " uc-sutun";
+  if (n % 3 === 0 && n <= 15) return " uc-sutun";
   if (n % 5 === 0 || n % 5 >= 3) return " bes-sutun";
   if (n > 5 && n % 4 === 1) return " bes-sutun";
   return "";

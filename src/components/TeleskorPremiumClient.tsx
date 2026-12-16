@@ -402,8 +402,10 @@ export default function TeleskorPremiumClient() {
               "(modeli maç analiziyle ortak; Transfer raporları sekmesinde de)."}
             {" Brifing ve bülten ligleri boşken yalnız Premium üyelerin favori takımları için maç günü brifingi ve " +
               "Pazartesi bülteni hazırlanır (modeli maç analiziyle ortak; Brifing ve bülten sekmesinde de)."}
-            {" Oyuncu scout raporu Premium üyenin isteğiyle açılır ve yenilenir; günlük tavan, tazelik, en az yenileme " +
-              "aralığı ve kişi başı saatlik tetikleme ayarları Scout raporları sekmesinde de (modeli maç analiziyle ortak)."}
+            {" Oyuncu scout raporu okuyanın isteğiyle açılır ve yenilenir; kimin okuyabildiği \"Scout raporunu kimler " +
+              "okuyabilir\" ayarında (Herkes ve Üyeler kipinde ücretsiz, Yalnız Premium kipinde abonelik ister). Erişim, " +
+              "günlük tavan, tazelik, en az yenileme aralığı ve kişi başı saatlik tetikleme ayarları Scout raporları " +
+              "sekmesinde de (modeli maç analiziyle ortak)."}
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>
@@ -488,8 +490,8 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
   const transferKirilimi = o.gunluk.some((g) => g.maliyetTransfer != null);
   // V119: maç günü brifingi ve Pazartesi bülteni maliyeti (eski sunucuda alan yok, sütun çizilmez).
   const brifingKirilimi = o.gunluk.some((g) => g.maliyetBrifing != null || g.maliyetBulten != null);
-  // Kutu sayısı (sürüme göre 6-17): tek kutuluk sıra kalmasın (9 ve 15 üçerli, 10, 13, 14 ve 17 beşerli, 11, 12, 16
-  // dörtlü).
+  // Kutu sayısı (sürüme göre 6-18): tek kutuluk sıra kalmasın (9 ve 15 üçerli, 10, 13, 14, 17 ve 18 beşerli, 11, 12,
+  // 16 dörtlü).
   const kutuSayisi =
     6 +
     [
@@ -504,6 +506,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
       s.bugunBrifing,
       s.bugunBulten,
       s.bugunOyuncuRaporu,
+      s.bugunOyuncuRaporuZiyaretci,
     ].filter((x) => x != null).length;
   const kutuIzgarasi = kutuSinifi(kutuSayisi);
   // minmax(0, 1fr): sütunu çoğalan 14 günlük tablo ızgarayı (ve sayfayı) genişletmesin, kendi kutusunda kaysın.
@@ -605,6 +608,13 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
             baslik="Bugün scout raporu"
             deger={sayi(s.bugunOyuncuRaporu)}
             ipucu="başarılı oyuncu scout raporu üretimi, yenilemeler dâhil (Türkiye günü)"
+          />
+        )}
+        {s.bugunOyuncuRaporuZiyaretci != null && (
+          <Kutu
+            baslik="Bugün ziyaretçi (scout)"
+            deger={sayi(s.bugunOyuncuRaporuZiyaretci)}
+            ipucu="giriş yapmamış ziyaretçilerin bugün açtırdığı ya da yenilettirdiği scout raporu (yalnız Herkes kipinde; ziyaretçi günlük payının kullanılanı, Türkiye günü)"
           />
         )}
       </div>

@@ -2274,6 +2274,11 @@ export interface PremiumOzet {
     bugunBulten?: number;
     /** V120: bugün yazılan oyuncu scout raporu (başarılı üretim, yenilemeler dâhil, Türkiye günü; eski sunucuda yok). */
     bugunOyuncuRaporu?: number;
+    /**
+     * 16 Aralık 2026: scout raporunda bugün ZİYARETÇİNİN açtırdığı/yenilettirdiği (Redis gün sayacı). Redis'e
+     * ulaşılamazsa ya da eski sunucuda alan yok.
+     */
+    bugunOyuncuRaporuZiyaretci?: number;
   };
   gunluk: {
     gun: string;

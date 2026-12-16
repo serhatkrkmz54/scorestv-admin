@@ -26,6 +26,7 @@ import type {
   PremiumOyuncuRaporuSuzgeci,
   PremiumOyuncuRaporuTakim,
   PremiumOyuncuRaporuYetenek,
+  UygulamaAyari,
 } from "@/lib/types";
 import { useEscIleKapat } from "@/lib/esc-kapat";
 import TeleskorOnayModal from "../TeleskorOnayModal";
@@ -36,14 +37,17 @@ import { Kutu, dolar, hataMetni, kutuSinifi, okumaHatasi, sayi, tarih } from "./
  * OYUNCU SCOUT RAPORU (api-1 V120, `GET /admin/premium/oyuncu-raporlari`; sözleşme
  * `PREMIUM-GENISLEME-SOZLESME.md` 12).
  *
- * <p>Oyuncu sayfasının Premium raporu: oyuncu başına TEK rapor, herkes aynısını okur. İlk isteyen Premium üye
- * satırı açar ("hazırlanıyor"), işleyici yazar; oyuncu yeni bir resmî maç oynayınca ya da içerik tazelik süresinden
+ * <p>Oyuncu sayfasının scout raporu: oyuncu başına TEK rapor, herkes aynısını okur. Kimin okuyabildiği panel ayarı
+ * `premium_oyuncu_raporu_erisim` (16 Aralık 2026; sözleşme 12m): ABONE (varsayılan, yalnız Premium — rapor yapay zekâ
+ * kullandığı için Premium'da kaldı, Serhat), UYELER (ücretsiz, giriş ister), HERKES (ücretsiz, giriş gerekmez; web
+ * sitesinin oyuncu sayfası da yalnız bu kipte gösterir). Sekmenin tanıtım metni bu kipe göre çizilir. İlk isteyen satırı açar ("hazırlanıyor"), işleyici yazar; oyuncu yeni bir resmî maç oynayınca ya da içerik tazelik süresinden
  * eskiyse (en az yenileme aralığı dolunca) ilk istekte yenilenir. Sayılar ve etiketler KODLA (mevki havuzuna göre
  * güçlü ve zayıf yanlar, son 10 resmî maçın puan eğilimi, yetenek değişimi, değer seyri ve zirve, sahada kalma,
  * kariyer, başarılar), başlık, giriş ve bölüm başına tek cümle yapay zekâyla; yargı, tıbbi tahmin, bahis dili,
  * veride olmayan sayı ve etiketle çelişen cümle sunucuda atılır.
  *
- * <p>Tepede özelliğin panel ayarları (beş ayar + maç analiziyle ortak model) ve sayaçlar (bugünkü tetik / günlük
+ * <p>Tepede özelliğin panel ayarları (erişim kipi en üstte, hemen altında yalnız Herkes kipinde anlamlı ziyaretçi günlük
+ * payı, beş ayar + maç analiziyle ortak model) ve sayaçlar (bugünkü tetik / günlük
  * tavan); durum süzgeci, oyuncu ya da takım adı araması, İMLEÇLİ liste ("Daha fazla"); "Ayrıntı" penceresi (künye,
  * başlık — kodun başlığıysa rozet —, giriş, bölümler ve kodun etiketleri, bölüm cümleleri ya da "cümle yok",
  * yazılmayan bölümlerin gerekçesi, üretim defteri); gerekçeli "Gizle" / "Göster", "Yeniden üret" ve oyuncu
@@ -57,7 +61,13 @@ import { Kutu, dolar, hataMetni, kutuSinifi, okumaHatasi, sayi, tarih } from "./
 
 const BOYUT = 50;
 
+/** Erişim kipinin ayar anahtarı (ayar kartının en üstünde; tanıtım metni ona göre). */
+const ERISIM = "premium_oyuncu_raporu_erisim";
+
 const AYARLAR = [
+  ERISIM,
+  // Ziyaretçilerin günlük rapor açma payı: yalnız HERKES kipinde anlamlı (satırda not + kip başka ise "şu an etkisiz").
+  "premium_oyuncu_raporu_ziyaretci_gunluk",
   "premium_oyuncu_raporu_acik",
   "premium_oyuncu_raporu_gunluk_tavan",
   "premium_oyuncu_raporu_tazelik_gun",
@@ -95,11 +105,59 @@ const SEBEP: Record<string, string> = {
   ELLE: "Elle",
 };
 
+// Geçmişi anlatır: satır hangi kipte açıldıysa açılsın doğru kalsın diye kipe bağlı değil (ziyaretçinin tetiği de
+// kullanıcısız; yöneticinin işi yalnız ELLE).
 const SEBEP_ACIKLAMASI: Record<string, string> = {
-  ISTEK: "bir Premium üye oyuncunun raporunu ilk kez istedi",
-  YENILEME: "oyuncu yeni bir resmî maç oynadı ya da içerik tazelik süresinden eskidi; bir üyenin isteğiyle yenilendi",
+  ISTEK: "raporu okuyan biri (ziyaretçi ya da üye; panel değil) ilk kez istedi",
+  YENILEME:
+    "oyuncu yeni bir resmî maç oynadı ya da içerik tazelik süresinden eskidi; raporu okuyan birinin (ziyaretçi ya da " +
+    "üye) isteğiyle yenilendi",
   ELLE: "panelden elle istendi",
 };
+
+/** Erişim kipi (`premium_oyuncu_raporu_erisim`). */
+type Kip = "HERKES" | "UYELER" | "ABONE";
+
+/**
+ * Ayar listesinden kip: tanınmayan ya da boş değer ABONE (sunucunun kuralı, `PremiumAyari.oyuncuRaporuKipi`;
+ * varsayılan Yalnız Premium); ayar hiç yoksa da ABONE (api-1 16 Aralık'tan eski — o sürümde rapor yalnız Premium'du).
+ */
+function kipOku(ayarlar: UygulamaAyari[]): Kip {
+  const a = ayarlar.find((x) => x.anahtar === ERISIM);
+  const d = (a?.deger ?? "").trim().toUpperCase();
+  return d === "HERKES" || d === "UYELER" ? d : "ABONE";
+}
+
+/** Tanıtım kartının kipe bağlı parçaları (kip okunmadan nötr). */
+function kipMetni(kip: Kip | null): { ne: string; kim: string; son: string } {
+  switch (kip) {
+    case "HERKES":
+      return {
+        ne:
+          "Oyuncu sayfasının ücretsiz scout raporu (giriş gerekmez; web sitesinin oyuncu sayfası da gösterir; yalnız " +
+          "futbolcu)",
+        kim:
+          "ilk okuyan (ziyaretçi ya da üye) açar. Ziyaretçinin yeni rapor açtırması ya da yenilettirmesi IP başına " +
+          'saatte "kişi başı saatlik tetikleme" kadar, bütün ziyaretçiler için günde "ziyaretçi günlük payı" kadar',
+
+        son: "Bildirim yok.",
+      };
+    case "UYELER":
+      return {
+        ne: "Oyuncu sayfasının ücretsiz scout raporu (giriş yapan her üye okur, ziyaretçiye giriş ister; yalnız futbolcu)",
+        kim: "ilk isteyen üye açar",
+        son: "Bildirim yok.",
+      };
+    case "ABONE":
+      return {
+        ne: "Oyuncu sayfasının Premium raporu (yalnız Premium üyeler okur; yalnız futbolcu)",
+        kim: "ilk isteyen Premium üye açar",
+        son: "Bildirim yok, ücretsiz hak açmaz.",
+      };
+    default:
+      return { ne: "Oyuncu sayfasının scout raporu (yalnız futbolcu)", kim: "ilk isteyen açar", son: "Bildirim yok." };
+  }
+}
 
 /** Bölümlerin adı ve sözleşmenin sırası (eksikler ve model cümlesi aynı anahtarla). */
 const BOLUM: Record<string, string> = {
@@ -924,14 +982,15 @@ const ISLEM_METNI: Record<Islem["tur"], { baslik: string; uyari: string; onay: s
   GIZLE: {
     baslik: "Raporu gizle",
     uyari:
-      "Rapor uygulamadan kalkar (oyuncu sayfasında \"rapor yok\"). Kayıt ve üretim defteri silinmez; istenince yeniden " +
-      "gösterilir. Gizliyken yenilenmez.",
+      "Rapor uygulamadan ve web sitesinin oyuncu sayfasından kalkar (oyuncu sayfasında \"rapor yok\"). Kayıt ve üretim " +
+      "defteri silinmez; istenince yeniden gösterilir. Gizliyken yenilenmez.",
     onay: "Gizle",
     tehlikeli: true,
   },
   GOSTER: {
     baslik: "Raporu göster",
-    uyari: "Rapor (hazırsa) yeniden uygulamada görünür.",
+    uyari:
+      "Rapor (hazırsa) yeniden uygulamada görünür; erişim kipi \"Herkes\" iken web sitesinin oyuncu sayfasında da.",
     onay: "Göster",
   },
   URET: {
@@ -1174,6 +1233,8 @@ export default function OyuncuRaporlariSekmesi() {
   const [arama, setArama] = useState("");
   const [oyuncuGirdi, setOyuncuGirdi] = useState("");
   const [uretHata, setUretHata] = useState<string | null>(null);
+  // Erişim kipi ayar kartından (okununca ve kaydedilince); okunmadan nötr metin.
+  const [kip, setKip] = useState<Kip | null>(null);
   // Üretimden sonraki gecikmeli tazeleme; sekme kapanınca iptal.
   const zamanlayici = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1301,6 +1362,7 @@ export default function OyuncuRaporlariSekmesi() {
   const s = veri?.sayilar ?? null;
   const islemMetni = islem ? ISLEM_METNI[islem.tur] : null;
   const islemKonusu = islem ? (islem.tur === "URET" ? islem.ad : `${islem.ad} (#${islem.id})`) : "";
+  const km = kipMetni(kip);
 
   if (eskiSunucu) {
     return (
@@ -1316,15 +1378,26 @@ export default function OyuncuRaporlariSekmesi() {
   return (
     <div style={{ display: "grid", gap: 12, gridTemplateColumns: "minmax(0, 1fr)" }}>
       {/* Ayar kartı sunucu ilk cevabı verince: eski api-1'de bu ayarlar yok, kart boş çizilip kaybolmasın. */}
-      {(veri || hata) && <TeleskorAyarlarClient anahtarlar={AYARLAR} baslik="Oyuncu scout raporu" />}
-      <div className="card card-pad" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }} data-scout-bilgi>
+      {(veri || hata) && (
+        <TeleskorAyarlarClient
+          anahtarlar={AYARLAR}
+          baslik="Oyuncu scout raporu"
+          onDegisim={(l) => setKip(kipOku(l))}
+        />
+      )}
+      <div
+        className="card card-pad"
+        style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
+        data-scout-bilgi
+        data-scout-kip={kip ?? ""}
+      >
         <div className="muted" style={{ fontSize: 12.5, flex: "1 1 320px", minWidth: 0 }}>
-          Oyuncu sayfasının Premium raporu (yalnız futbolcu): mevki havuzuna göre güçlü ve zayıf yanlar, son 10 resmî maçın
-          puan eğilimi, yetenek kartındaki değişim, piyasa değerinin zirvesi ve seyri, sahada kalma (sakatlık, ceza,
-          kulübün maçlarında oynama oranı), kariyer ve başarılar. Oyuncu başına tek rapor, herkes aynısını okur: ilk
-          isteyen üye açar, oyuncu yeni bir resmî maç oynayınca ya da tazelik süresi geçince (en az yenileme aralığı
-          dolduysa) ilk istekte yenilenir. Sayılar ve etiketler kodla, başlık ve cümleler yapay zekâyla (web araması yok);
-          yargı, tıbbi tahmin ve bahis dili yok. Bildirim yok, ücretsiz hak açmaz.
+          {`${km.ne}: mevki havuzuna göre güçlü ve zayıf yanlar, son 10 resmî maçın puan eğilimi, yetenek kartındaki ` +
+            "değişim, piyasa değerinin zirvesi ve seyri, sahada kalma (sakatlık, ceza, kulübün maçlarında oynama oranı), " +
+            `kariyer ve başarılar. Oyuncu başına tek rapor, herkes aynısını okur: ${km.kim}; oyuncu yeni bir resmî maç ` +
+            "oynayınca ya da tazelik süresi geçince (en az yenileme aralığı dolduysa) ilk istekte yenilenir. Sayılar ve " +
+            "etiketler kodla, başlık ve cümleler yapay zekâyla (web araması yok); yargı, tıbbi tahmin ve bahis dili yok. " +
+            km.son}
         </div>
         <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={tazele}>
           Yenile

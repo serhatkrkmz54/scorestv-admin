@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   apiTeleskorUygulamaAyarlari,
   apiTeleskorUygulamaAyariKaydet,
@@ -9,6 +9,38 @@ import {
 } from "@/lib/api-client";
 import type { UygulamaAyari } from "@/lib/types";
 import TeleskorOnayModal from "./TeleskorOnayModal";
+
+/**
+ * Seçenekli ayarların (V97 `secenekler`) okunur adları: açılır listede, varsayılan satırında ve onay penceresinde kod
+ * yerine bu ad çizilir (değer yine kod olarak gider). Listede olmayan anahtar ya da değer kodun kendisiyle çizilir.
+ */
+const SECENEK_ADLARI: Record<string, Record<string, string>> = {
+  // Scout raporunu kimler okuyabilir (16 Aralık 2026; sözleşme 12m).
+  premium_oyuncu_raporu_erisim: {
+    HERKES: "Herkes (giriş gerekmez)",
+    UYELER: "Üyeler",
+    ABONE: "Yalnız Premium",
+  },
+};
+
+/**
+ * Başka bir ayarın değerine bağlı satırlar: satırda not her zaman, bağlandığı ayarın KAYITLI değeri koşulu tutmuyorsa
+ * "şu an etkisiz" rozeti (tanınmayan ya da eksik değer de tutmuyor sayılır).
+ */
+const BAGLI_AYARLAR: Record<string, { anahtar: string; deger: string; not: string }> = {
+  // Scout raporunun ziyaretçi günlük payı (16 Aralık 2026; sözleşme 12m) yalnız HERKES kipinde iş görür.
+  premium_oyuncu_raporu_ziyaretci_gunluk: {
+    anahtar: "premium_oyuncu_raporu_erisim",
+    deger: "HERKES",
+    not:
+      'Yalnız Herkes kipinde anlamlı ("Scout raporunu kimler okuyabilir" = Herkes (giriş gerekmez)); Üyeler ve ' +
+      "Yalnız Premium kipinde ziyaretçi rapor açamaz, bu pay kullanılmaz.",
+  },
+};
+
+function secenekAdi(anahtar: string, deger: string): string {
+  return SECENEK_ADLARI[anahtar]?.[deger] ?? deger;
+}
 
 function tarih(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -31,12 +63,21 @@ function tarih(iso: string | null | undefined): string {
  * {@code anahtarlar} verilirse yalnız o ayarlar, verilen sırayla ve
  * {@code baslik} altında (3 Aralık 2026: soru hakkı sınırları Premium →
  * Sorular sekmesinin tepesinde de; Ayarlar sekmesindeki satırların aynısı).
+ * {@code onDegisim} verilirse ayarlar okununca ve her kayıttan sonra
+ * güncel liste ile çağrılır (sekme metnini bir ayara göre çizen sayfa için;
+ * ör. scout raporunun erişim kipi).
  */
 export default function TeleskorAyarlarClient({
   grup,
   anahtarlar,
   baslik,
-}: { grup?: string; anahtarlar?: string[]; baslik?: string } = {}) {
+  onDegisim,
+}: {
+  grup?: string;
+  anahtarlar?: string[];
+  baslik?: string;
+  onDegisim?: (ayarlar: UygulamaAyari[]) => void;
+} = {}) {
   const [liste, setListe] = useState<UygulamaAyari[]>([]);
   const [taslak, setTaslak] = useState<Record<string, string>>({});
   const [sonGerekce, setSonGerekce] = useState("");
@@ -45,6 +86,12 @@ export default function TeleskorAyarlarClient({
   const [mesgul, setMesgul] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
+
+  // Sayfanın geri çağrısı ref'te: her çizimde yeni işlev veren sayfa ayarları yeniden yükletmesin.
+  const degisim = useRef(onDegisim);
+  useEffect(() => {
+    degisim.current = onDegisim;
+  }, [onDegisim]);
 
   // Yalnız açılışta efektten çağrılır: yükleniyor zaten true, hata zaten null
   // başlıyor; durum yazımları söz zincirinin geri çağrılarında.
@@ -57,6 +104,7 @@ export default function TeleskorAyarlarClient({
             const t: Record<string, string> = {};
             for (const a of y) t[a.anahtar] = a.deger;
             setTaslak(t);
+            degisim.current?.(y);
           },
           (e) => {
             setHata(e instanceof ApiError ? e.message : "Ayarlar okunamadı.");
@@ -102,8 +150,10 @@ export default function TeleskorAyarlarClient({
   }, [liste, grup, anahtarlar, baslik]);
 
   const guncelle = (yeni: UygulamaAyari) => {
-    setListe((l) => l.map((a) => (a.anahtar === yeni.anahtar ? yeni : a)));
+    const l = liste.map((a) => (a.anahtar === yeni.anahtar ? yeni : a));
+    setListe(l);
     setTaslak((t) => ({ ...t, [yeni.anahtar]: yeni.deger }));
+    onDegisim?.(l);
   };
 
   /**
@@ -139,7 +189,7 @@ export default function TeleskorAyarlarClient({
     const yeni =
       islem === "KAYDET" ? taslak[a.anahtar] ?? a.deger : a.varsayilan;
     const gorunur = (d: string) =>
-      a.tur === "BOOL" ? (d === "true" ? "Açık" : "Kapalı") : d || "(boş)";
+      a.tur === "BOOL" ? (d === "true" ? "Açık" : "Kapalı") : secenekAdi(a.anahtar, d) || "(boş)";
     return `${a.etiket}: ${gorunur(a.deger)} → ${gorunur(yeni)}. Kaydedildiği an bütün uygulama sürümlerinde geçerli olur. Denetim kaydına anahtar, yeni değer ve gerekçe yazılır.`;
   };
 
@@ -179,6 +229,9 @@ export default function TeleskorAyarlarClient({
                   const deger = taslak[a.anahtar] ?? a.deger;
                   const kirli = deger !== a.deger;
                   const mesgulMu = mesgul === a.anahtar;
+                  const bagli = BAGLI_AYARLAR[a.anahtar];
+                  const bagliDeger = bagli ? liste.find((x) => x.anahtar === bagli.anahtar)?.deger : undefined;
+                  const etkisiz = !!bagli && (bagliDeger ?? "").trim().toUpperCase() !== bagli.deger;
                   return (
                     <div
                       key={a.anahtar}
@@ -206,12 +259,28 @@ export default function TeleskorAyarlarClient({
                               varsayılan
                             </span>
                           )}
+                          {etkisiz && (
+                            <span
+                              className="badge badge-draft"
+                              style={{ marginLeft: 8 }}
+                              data-ayar-etkisiz
+                              title={bagli?.not}
+                            >
+                              şu an etkisiz
+                            </span>
+                          )}
                         </div>
                         <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                           {a.aciklama}
                         </div>
+                        {bagli && (
+                          <div className="muted" style={{ fontSize: 12, marginTop: 4, fontWeight: 600 }} data-ayar-bagli>
+                            {bagli.not}
+                          </div>
+                        )}
                         <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
-                          <code>{a.anahtar}</code> · varsayılan: <b>{a.varsayilan || "(boş)"}</b>
+                          <code>{a.anahtar}</code> · varsayılan:{" "}
+                          <b>{secenekAdi(a.anahtar, a.varsayilan) || "(boş)"}</b>
                           {a.guncellendi ? ` · son: ${tarih(a.guncellendi)}` : ""}
                           {a.guncelleyen != null ? ` · yönetici #${a.guncelleyen}` : ""}
                         </div>
@@ -246,7 +315,7 @@ export default function TeleskorAyarlarClient({
                             {!a.secenekler.includes(deger) && <option value={deger}>{deger || "(boş)"}</option>}
                             {a.secenekler.map((s) => (
                               <option key={s} value={s}>
-                                {s}
+                                {secenekAdi(a.anahtar, s)}
                               </option>
                             ))}
                           </select>
@@ -319,5 +388,5 @@ export default function TeleskorAyarlarClient({
 
 function goster(a: UygulamaAyari): string {
   if (a.tur === "BOOL") return a.deger === "true" ? "açık" : "kapalı";
-  return a.deger || "(boş)";
+  return secenekAdi(a.anahtar, a.deger) || "(boş)";
 }
