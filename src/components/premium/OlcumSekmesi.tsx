@@ -24,6 +24,7 @@ import { Kutu, dolar, gunYaz, hataMetni, kutuSinifi, ligListesi, okumaHatasi, sa
  * uygulamanın beş yeni adımı (iki kanca dokunuşu ayrı satır) — ad ve sıra yine
  * sunucudan. V118: transfer etki raporu kutusu. V119: maç günü brifingi ve Pazartesi bülteni kutuları; huniye
  * uygulamanın üç adımı (brifing açıldı, brifing kancasına dokunuldu, bülten açıldı) — ad ve sıra yine sunucudan.
+ * V120: oyuncu scout raporu kutusu; huniye iki adım (scout raporu açıldı, scout raporu kancasına dokunuldu) — sunucudan.
  *
  * <p>"Otomatik üretimden çıkar": ligi `premium_rehber_ligler` ayarından
  * çıkarır — Ayarlar sekmesinin AYNI yazma yolu (`PUT /ayarlar/{anahtar}`,
@@ -153,11 +154,13 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
   // V119: maç günü brifingleri ve Pazartesi bültenleri (eski api-1'de alan yok, kutu çizilmez).
   const brifing = o?.yorumlar.brifing ?? null;
   const bulten = o?.yorumlar.bulten ?? null;
-  // Kutu sayısı 4-11: tek kutuluk sıra kalmasın (5 ve 10 beşerli, 6 ve 9 üçerli, 8 ve 11 dörtlü).
+  // V120: oyuncu scout raporları (eski api-1'de alan yok, kutu çizilmez).
+  const oyuncu = o?.yorumlar.oyuncu ?? null;
+  // Kutu sayısı 4-12: tek kutuluk sıra kalmasın (5 ve 10 beşerli, 6 ve 9 üçerli, 8, 11 ve 12 dörtlü).
   const yorumKutusu =
-    4 + [dosya, kupon, canliOzet, macAnalizi, transfer, brifing, bulten].filter((x) => x != null).length;
+    4 + [dosya, kupon, canliOzet, macAnalizi, transfer, brifing, bulten, oyuncu].filter((x) => x != null).length;
   const yorumSinifi = kutuSinifi(yorumKutusu);
-  const v115 = !!canliOzet || !!macAnalizi || !!transfer || !!brifing || !!bulten;
+  const v115 = !!canliOzet || !!macAnalizi || !!transfer || !!brifing || !!bulten || !!oyuncu;
   // api-1 10 Ara: lig satırında başlamış rehber sayıları; yoksa "okunmuyor" eski kuralla, açıklama eski metin.
   const baslamisAlani = !!o?.ligler.some((l) => l.basladiRehber != null && l.okunanBasladi != null);
 
@@ -317,6 +320,15 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                 }`}
               />
             )}
+            {oyuncu && (
+              <Kutu
+                baslik="Scout raporu"
+                deger={sayi(oyuncu.adet)}
+                ipucu={`başarılı üretim, yenilemeler dâhil · ${sayi(oyuncu.hata ?? 0)} hata · ${dolar(oyuncu.maliyet, 3)}${
+                  oyuncu.adet > 0 ? ` · rapor başına ${dolar(oyuncu.maliyet / oyuncu.adet, 4)}` : ""
+                }`}
+              />
+            )}
             <Kutu
               baslik={
                 v115
@@ -339,7 +351,8 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                   (macAnalizi?.maliyet ?? 0) +
                   (transfer?.maliyet ?? 0) +
                   (brifing?.maliyet ?? 0) +
-                  (bulten?.maliyet ?? 0),
+                  (bulten?.maliyet ?? 0) +
+                  (oyuncu?.maliyet ?? 0),
                 3,
               )}
               ipucu={

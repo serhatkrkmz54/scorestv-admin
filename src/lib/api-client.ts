@@ -38,6 +38,11 @@ import type {
   PremiumBrifingTurSuzgeci,
   PremiumBrifingTuru,
   PremiumBrifingUretYaniti,
+  PremiumOyuncuRaporuDetayi,
+  PremiumOyuncuRaporuListesi,
+  PremiumOyuncuRaporuSatiri,
+  PremiumOyuncuRaporuSuzgeci,
+  PremiumOyuncuRaporuUretYaniti,
   OranDurumu,
   OranOyunu,
   PremiumYarismaHaftasi,
@@ -1314,6 +1319,55 @@ export async function apiPremiumBrifingYeniden(id: number, reason: string): Prom
 export async function apiPremiumBrifingGizle(id: number, gizli: boolean, reason: string): Promise<PremiumBrifingSatiri> {
   const res = await fetch(`/api/teleskor/premium/brifingler/${id}/gizli`, jsonInit("PUT", { gizli, reason }));
   return parse<PremiumBrifingSatiri>(res);
+}
+
+/**
+ * V120: oyuncu scout raporları — sayaçlar + imleçli sayfa (`oncesi` = önceki sayfanın `sonraki`'si). `durum`
+ * süzgeci, `q` oyuncu ya da takım adı (≤ 60; İ/I duyarsız).
+ */
+export async function apiPremiumOyuncuRaporlari(p: {
+  durum: PremiumOyuncuRaporuSuzgeci;
+  q?: string | null;
+  oncesi?: number | null;
+  boyut?: number;
+}): Promise<PremiumOyuncuRaporuListesi> {
+  const q = new URLSearchParams({ durum: p.durum, boyut: String(p.boyut ?? 50) });
+  if (p.q) q.set("q", p.q);
+  if (p.oncesi != null) q.set("oncesi", String(p.oncesi));
+  const res = await fetch(`/api/teleskor/premium/oyuncu-raporlari?${q}`, { cache: "no-store" });
+  return parse<PremiumOyuncuRaporuListesi>(res);
+}
+
+/** V120: bir scout raporu — satır, künye, rapor (gizliye rağmen; başlığın kaynağı) ve üretim defteri; yoksa 404. */
+export async function apiPremiumOyuncuRaporu(id: number): Promise<PremiumOyuncuRaporuDetayi> {
+  const res = await fetch(`/api/teleskor/premium/oyuncu-raporlari/${id}`, { cache: "no-store" });
+  return parse<PremiumOyuncuRaporuDetayi>(res);
+}
+
+/**
+ * V120: oyuncunun scout raporunu şimdi (yeniden) üret — 202. Satır varsa yeniden üretime işaretlenir, yoksa açılır
+ * (günlük tavana bakmaz, sayılır). Futbolcu değil 400, oyuncu yok 404, panel kapalı / Claude anahtarı yok / şu an
+ * üretiliyor 409, motor kapalı 503 (mesaj api-1'in).
+ */
+export async function apiPremiumOyuncuRaporuUret(oyuncuId: number, reason: string): Promise<PremiumOyuncuRaporuUretYaniti> {
+  const res = await fetch(`/api/teleskor/premium/oyuncu-raporlari/uret`, jsonInit("POST", { oyuncuId, reason }));
+  return parse<PremiumOyuncuRaporuUretYaniti>(res);
+}
+
+/** V120: raporu yeniden üret — 202; HAZIR içerik yenisi yazılana kadar uygulamada kalır. */
+export async function apiPremiumOyuncuRaporuYeniden(id: number, reason: string): Promise<PremiumOyuncuRaporuUretYaniti> {
+  const res = await fetch(`/api/teleskor/premium/oyuncu-raporlari/${id}/yeniden`, jsonInit("POST", { reason }));
+  return parse<PremiumOyuncuRaporuUretYaniti>(res);
+}
+
+/** V120: raporu gizle / yayına al (gizli rapor uygulamada YOK `GIZLI`). Yanıt güncel satır. */
+export async function apiPremiumOyuncuRaporuGizle(
+  id: number,
+  gizli: boolean,
+  reason: string,
+): Promise<PremiumOyuncuRaporuSatiri> {
+  const res = await fetch(`/api/teleskor/premium/oyuncu-raporlari/${id}/gizli`, jsonInit("PUT", { gizli, reason }));
+  return parse<PremiumOyuncuRaporuSatiri>(res);
 }
 
 /** V107: haftalık yarışmanın bir haftası (hafta = o haftanın herhangi bir günü, YYYY-MM-DD; boşsa bu hafta). */

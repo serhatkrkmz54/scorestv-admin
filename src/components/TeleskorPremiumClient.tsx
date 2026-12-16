@@ -55,6 +55,7 @@ import ErkenErisimSekmesi from "./premium/ErkenErisimSekmesi";
 import MacAnalizleriSekmesi from "./premium/MacAnalizleriSekmesi";
 import TransferRaporlariSekmesi from "./premium/TransferRaporlariSekmesi";
 import BrifinglerSekmesi from "./premium/BrifinglerSekmesi";
+import OyuncuRaporlariSekmesi from "./premium/OyuncuRaporlariSekmesi";
 import DosyalarSekmesi, { DosyaHazirlatModal, IstihbaratBolumu, hazirlatMesaji } from "./premium/DosyalarSekmesi";
 import KalibrasyonSekmesi, { OlasilikSiniriNotu, RehberIsabetTablosu } from "./premium/KalibrasyonSekmesi";
 import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, kutuSinifi, sayi, tarih } from "./premium/ortak";
@@ -80,6 +81,8 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, kutuSinifi, sayi, tarih }
  * yeniden ya da oyuncu kimliğiyle üret) ·
  * Brifing ve bülten (V119 maç günü brifingi + Pazartesi bülteni: sayaçlar, tür / durum süzgeci, arama, imleçli liste,
  * ayrıntı, gizle / göster, yeniden ya da takım + maç / hafta ile üret) ·
+ * Scout raporları (V120 oyuncu scout raporu: sayaçlar, durum süzgeci, arama, imleçli liste, ayrıntı, gizle / göster,
+ * yeniden ya da oyuncu kimliğiyle üret) ·
  * Bildirimler (V105 favori takım bildirimleri, salt okuma) · Haftalık yarışma
  * (V107: sıralama, kazananlar, elle ödeme) · Anketler (V109: yaz, yayımla, kapat, sonuç, yorumlar) · Erken
  * erişim (yalnız Premium'a açık özellikler) · Maç seç (herhangi bir maç için elle üretim; V100 iki takımın dosyası) ·
@@ -103,6 +106,7 @@ type Sekme =
   | "macAnalizi"
   | "transfer"
   | "brifing"
+  | "scout"
   | "bildirimler"
   | "yarisma"
   | "anketler"
@@ -126,6 +130,7 @@ const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "macAnalizi", ad: "Maç analizleri" },
   { kod: "transfer", ad: "Transfer raporları" },
   { kod: "brifing", ad: "Brifing ve bülten" },
+  { kod: "scout", ad: "Scout raporları" },
   { kod: "bildirimler", ad: "Bildirimler" },
   { kod: "yarisma", ad: "Haftalık yarışma" },
   { kod: "anketler", ad: "Anketler" },
@@ -330,7 +335,7 @@ export default function TeleskorPremiumClient() {
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
             takım dosyaları, maliyet, tutma karnesi, okunma ölçümü, &quot;Bu maça sor&quot; soruları ve &quot;Kuponumu
             yorumla&quot;, koç ve karşılaştırma yorumları, &quot;Ne kaçırdım?&quot; canlı özetleri, maç sonu analizleri,
-            transfer etki raporları, maç günü brifingleri ve Pazartesi bültenleri, favori takım bildirimleri, haftalık tahmin yarışması, anketler, erken erişim,
+            transfer etki raporları, maç günü brifingleri ve Pazartesi bültenleri, oyuncu scout raporları, favori takım bildirimleri, haftalık tahmin yarışması, anketler, erken erişim,
             ücretsiz ekranlardaki kancalar ve ücretsiz hak. Her
             değişiklik gerekçe
             ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
@@ -371,6 +376,7 @@ export default function TeleskorPremiumClient() {
         <TransferRaporlariSekmesi key={transferRapor ?? "tum"} baslangicId={transferRapor} />
       )}
       {sekme === "brifing" && <BrifinglerSekmesi key={bultenHafta ?? "tum"} baslangicHafta={bultenHafta} />}
+      {sekme === "scout" && <OyuncuRaporlariSekmesi />}
       {sekme === "bildirimler" && (
         <BildirimlerSekmesi transferRaporuAc={transferRaporunuAc} bultenHaftasiAc={bultenHaftasiniAc} />
       )}
@@ -396,6 +402,8 @@ export default function TeleskorPremiumClient() {
               "(modeli maç analiziyle ortak; Transfer raporları sekmesinde de)."}
             {" Brifing ve bülten ligleri boşken yalnız Premium üyelerin favori takımları için maç günü brifingi ve " +
               "Pazartesi bülteni hazırlanır (modeli maç analiziyle ortak; Brifing ve bülten sekmesinde de)."}
+            {" Oyuncu scout raporu Premium üyenin isteğiyle açılır ve yenilenir; günlük tavan, tazelik, en az yenileme " +
+              "aralığı ve kişi başı saatlik tetikleme ayarları Scout raporları sekmesinde de (modeli maç analiziyle ortak)."}
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>
@@ -480,7 +488,8 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
   const transferKirilimi = o.gunluk.some((g) => g.maliyetTransfer != null);
   // V119: maç günü brifingi ve Pazartesi bülteni maliyeti (eski sunucuda alan yok, sütun çizilmez).
   const brifingKirilimi = o.gunluk.some((g) => g.maliyetBrifing != null || g.maliyetBulten != null);
-  // Kutu sayısı (sürüme göre 6-16): tek kutuluk sıra kalmasın (9 ve 15 üçerli, 10, 13 ve 14 beşerli, 11, 12, 16 dörtlü).
+  // Kutu sayısı (sürüme göre 6-17): tek kutuluk sıra kalmasın (9 ve 15 üçerli, 10, 13, 14 ve 17 beşerli, 11, 12, 16
+  // dörtlü).
   const kutuSayisi =
     6 +
     [
@@ -494,6 +503,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
       s.bugunTransfer,
       s.bugunBrifing,
       s.bugunBulten,
+      s.bugunOyuncuRaporu,
     ].filter((x) => x != null).length;
   const kutuIzgarasi = kutuSinifi(kutuSayisi);
   // minmax(0, 1fr): sütunu çoğalan 14 günlük tablo ızgarayı (ve sayfayı) genişletmesin, kendi kutusunda kaysın.
@@ -588,6 +598,13 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
             baslik="Bugün bülten"
             deger={sayi(s.bugunBulten)}
             ipucu="başarılı Pazartesi bülteni üretimi, yeniden üretim dâhil (Türkiye günü)"
+          />
+        )}
+        {s.bugunOyuncuRaporu != null && (
+          <Kutu
+            baslik="Bugün scout raporu"
+            deger={sayi(s.bugunOyuncuRaporu)}
+            ipucu="başarılı oyuncu scout raporu üretimi, yenilemeler dâhil (Türkiye günü)"
           />
         )}
       </div>
@@ -714,6 +731,9 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
             {canliKirilimi ? " · Ne kaçırdım? canlı özeti · maç sonu analizi" : ""}
             {transferKirilimi ? " · transfer etki raporu" : ""}
             {brifingKirilimi ? " · maç günü brifingi · Pazartesi bülteni" : ""}.
+            {s.bugunOyuncuRaporu != null
+              ? " Oyuncu scout raporunun maliyeti günün toplamında; ayrı sütunu yok (Ölçüm'de \"Scout raporu\" kutusu)."
+              : ""}
           </div>
         )}
       </div>

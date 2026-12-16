@@ -2272,6 +2272,8 @@ export interface PremiumOzet {
     bugunBrifing?: number;
     /** V119: bugün yazılan Pazartesi bülteni (başarılı üretim, Türkiye günü; eski sunucuda yok). */
     bugunBulten?: number;
+    /** V120: bugün yazılan oyuncu scout raporu (başarılı üretim, yenilemeler dâhil, Türkiye günü; eski sunucuda yok). */
+    bugunOyuncuRaporu?: number;
   };
   gunluk: {
     gun: string;
@@ -2538,6 +2540,8 @@ export interface PremiumOlcum {
     /** V119: maç günü brifingleri ve Pazartesi bültenleri (eski sunucuda yok). */
     brifing?: PremiumYorumOlcumu;
     bulten?: PremiumYorumOlcumu;
+    /** V120: oyuncu scout raporları (eski sunucuda yok). */
+    oyuncu?: PremiumYorumOlcumu;
   };
 }
 
@@ -4057,6 +4061,321 @@ export interface PremiumBrifingDetayi {
 }
 
 export interface PremiumBrifingUretYaniti {
+  kuyrukta: boolean;
+  id: number;
+  /** Elle üretimde: yeni satır mı açıldı (yoksa var olan satır yeniden üretime işaretlendi). */
+  yeni?: boolean;
+  mesaj: string;
+}
+
+// ---- OYUNCU SCOUT RAPORU (V120, `/api/v1/admin/premium/oyuncu-raporlari`; sözleşme 12) ----
+
+/** Sunucunun satır durumu (BEKLIYOR + ISLENIYOR + yeniden "bekliyor" süzgecinde birlikte). */
+export type PremiumOyuncuRaporuDurumu = "BEKLIYOR" | "ISLENIYOR" | "HAZIR" | "HATA" | "VERISIZ";
+export type PremiumOyuncuRaporuSuzgeci = "TUMU" | "HAZIR" | "BEKLIYOR" | "HATA" | "VERISIZ" | "GIZLI";
+
+/** Panelin liste satırı (liste, ayrıntı ve gizle yanıtı aynı biçim). Null alan yazılmaz. */
+export interface PremiumOyuncuRaporuSatiri {
+  id: number;
+  oyuncuId: number;
+  /** Künyedeki oyuncu adı. */
+  oyuncu?: string;
+  /** Künyedeki mevki adı ("Ofansif orta saha"). */
+  mevki?: string;
+  takimId?: number;
+  takim?: string;
+  durum: PremiumOyuncuRaporuDurumu | string;
+  gizli: boolean;
+  /** Yeniden üretime işaretli (panel ya da yeni maç / tazelik); HAZIR içerik yenisi yazılana kadar kalır. */
+  yeniden: boolean;
+  /** ISTEK | YENILEME | ELLE — son işi açan sebep. */
+  sebep: string;
+  deneme: number;
+  /** HATA'nın, VERISIZ'in ya da ertelenen işin sebebi. */
+  hata?: string;
+  /** İçeriğin yazıldığı an (yalnız başarılı üretimde değişir). */
+  uretildi?: string;
+  /** Son işlemin bittiği an (başarılı, verisiz ya da hata). */
+  islendi?: string;
+  uretimSayisi: number;
+  toplamMaliyet?: number | null;
+  /** İşlenen verinin imzası: oyuncunun en yeni resmî maçı ("m<macId>"; maç yoksa "m0"). */
+  imza?: string;
+  baslik?: string;
+  olusturuldu?: string;
+}
+
+export interface PremiumOyuncuRaporuListesi {
+  sayilar: {
+    /** Bugünkü sayılan tetikler (açılış + yenileme + elle; VERISIZ biten sayılmaz) — günlük tavanın sayımı. */
+    bugunTetik: number;
+    bugunHazir: number;
+    tavan: number;
+    hazir: number;
+    hata: number;
+    bekliyor: number;
+    verisiz: number;
+    gizli: number;
+  };
+  satirlar: PremiumOyuncuRaporuSatiri[];
+  /** Yalnız sonraki sayfa varken: son satırın kimliği (`oncesi` olarak geri gider). */
+  sonraki?: number;
+}
+
+export interface PremiumOyuncuRaporuTakim {
+  id?: number;
+  ad?: string;
+  logo?: string;
+}
+
+/** `{oyuncu {id, ad, foto?, yas?, mevki?, mevkiAdi?, uyruk? {ad, bayrak?}}, takim?, deger?, degerBirim?}`. */
+export interface PremiumOyuncuRaporuKunye {
+  oyuncu?: {
+    id?: number;
+    ad?: string;
+    foto?: string;
+    yas?: number;
+    mevki?: string;
+    mevkiAdi?: string;
+    uyruk?: { ad?: string; bayrak?: string } | null;
+  } | null;
+  takim?: PremiumOyuncuRaporuTakim | null;
+  deger?: number;
+  degerBirim?: string;
+}
+
+/** Bölümlerin ortak alanı: modelin denetimden geçen cümlesi (yoksa model yazmadı ya da cümle düştü). */
+interface PremiumOyuncuRaporuYorumlu {
+  yorum?: string;
+}
+
+/** Mevki profili kalemi: `yuzdelik` ETKİN yüzdelik (düşük iyi kalemde ters çevrilmiş). */
+export interface PremiumOyuncuRaporuKalem {
+  ad?: string;
+  kod?: string;
+  doksanda?: number;
+  dusukIyi?: boolean;
+  yuzdelik?: number;
+}
+
+export interface PremiumOyuncuRaporuMevkiProfili extends PremiumOyuncuRaporuYorumlu {
+  guclu?: PremiumOyuncuRaporuKalem[];
+  zayif?: PremiumOyuncuRaporuKalem[];
+  ligAd?: string;
+  sezonAd?: string;
+  sezonId?: number;
+  takimAd?: string;
+  /** Yüzdelik havuzunun mevkisi (G/D/M/F) ve adı. */
+  mevki?: string;
+  mevkiAdi?: string;
+  dakika?: number;
+  havuzBoyu?: number;
+}
+
+export interface PremiumOyuncuRaporuMac {
+  macId?: number;
+  tarih?: string;
+  lig?: PremiumOyuncuRaporuTakim | null;
+  takim?: PremiumOyuncuRaporuTakim | null;
+  rakip?: PremiumOyuncuRaporuTakim | null;
+  ic?: boolean;
+  /** Normal süre skoru, oyuncunun takımının gözünden. */
+  atti?: number;
+  yedi?: number;
+  sonuc?: string;
+  penalti?: boolean;
+  ilk11?: boolean;
+  dakika?: number;
+  gol?: number;
+  asist?: number;
+  /** Yalnız > 0 ve dakika ≥ 20. */
+  puan?: number;
+}
+
+export interface PremiumOyuncuRaporuForm extends PremiumOyuncuRaporuYorumlu {
+  maclar?: PremiumOyuncuRaporuMac[];
+  macSayisi?: number;
+  puanliMac?: number;
+  ortalama?: number;
+  son5?: number;
+  onceki5?: number;
+  fark?: number;
+  yariBoyu?: number;
+  /** YUKSELIS | DUSUS | DURAGAN | BILINMIYOR */
+  egilim?: string;
+  gol?: number;
+  asist?: number;
+  ilk11?: number;
+  dakika?: number;
+}
+
+export interface PremiumOyuncuRaporuYetenek extends PremiumOyuncuRaporuYorumlu {
+  genelPuan?: number;
+  bazGenelPuan?: number;
+  degisim?: number;
+  /** ARTIS | DUSUS | SABIT | BILINMIYOR */
+  yon?: string;
+  degisenler?: { ad?: string; once?: number; simdi?: number; fark?: number }[];
+  besgen?: { ad?: string; puan?: number; fark?: number }[];
+  bazTarih?: string;
+  sonTarih?: string;
+  /**
+   * GERÇEK pencere: taban görüntüden bugüne gün (kayıt 14 Ekim 2026'da başladı, ilk aylarda 365'ten kısa); tek
+   * görüntüde yok.
+   */
+  pencereGun?: number;
+  /** Yalnız 16 Aralık 2026 öncesi üretilen raporda (sabit 12; yeni yanıtta yok, yerine `pencereGun`). */
+  pencereAy?: number;
+}
+
+export interface PremiumOyuncuRaporuDeger extends PremiumOyuncuRaporuYorumlu {
+  guncelDeger?: number;
+  guncelTarih?: string;
+  /** YUKSELIYOR | DUSUYOR | SABIT | BILINMIYOR (±%15) */
+  seyir?: string;
+  degisimYuzde?: number;
+  /** 12 ay önceki değer. */
+  oncekiDeger?: number;
+  zirve?: { deger?: number; tarih?: string } | null;
+  gecmis?: { deger?: number; tarih?: string }[];
+  sonKayitGun?: number;
+  zirvede?: boolean;
+  /** Güncelin zirveye yüzdesi. */
+  zirveyeOran?: number;
+  birim?: string;
+  pencereAy?: number;
+}
+
+export interface PremiumOyuncuRaporuSakatlikKaydi {
+  tur?: number;
+  turAdi?: string;
+  yil?: string;
+  sebep?: string;
+  sebepEn?: string;
+  baslangic?: string;
+  bitis?: string;
+  kacirilanGun?: number;
+  kacirilanMac?: number;
+  takimlar?: PremiumOyuncuRaporuTakim[];
+}
+
+export interface PremiumOyuncuRaporuSahadaKalma extends PremiumOyuncuRaporuYorumlu {
+  sakatlik?: {
+    sayi?: number;
+    toplamGun?: number;
+    kacirilanMac?: number;
+    enUzun?: { gun?: number; sebep?: string; baslangic?: string } | null;
+    kayitlar?: PremiumOyuncuRaporuSakatlikKaydi[];
+    suAnSakat?: boolean;
+  } | null;
+  ceza?: { sayi?: number; kacirilanMac?: number; kacirilanGun?: number } | null;
+  /** Kulübün resmî maçlarında sahada kalma (pencere `baslangic`'tan bugüne). */
+  kulup?: {
+    takim?: PremiumOyuncuRaporuTakim | null;
+    baslangic?: string;
+    gelis?: string;
+    takimMaci?: number;
+    kadroda?: number;
+    oynadi?: number;
+    ilk11?: number;
+    dakika?: number;
+    oynamaOrani?: number;
+    ilk11Orani?: number;
+    /** Bir maçın dakikası bilinmiyorsa yok. */
+    dakikaPayi?: number;
+  } | null;
+  kulupSebebi?: string;
+  /** Pencerenin gün sayısı (365) ve ay karşılığı (12). */
+  pencereAy?: number;
+  pencereGun?: number;
+}
+
+export interface PremiumOyuncuRaporuKulupDonemi {
+  takimId?: number;
+  takim?: string;
+  logo?: string;
+  baslangicYili?: number;
+  bitisYili?: number;
+  /** "2019-2023", aynı yıl "2023", açık "2024-". */
+  donem?: string;
+  kiralik?: boolean;
+  guncel?: boolean;
+}
+
+export interface PremiumOyuncuRaporuKariyer extends PremiumOyuncuRaporuYorumlu {
+  kulupler?: PremiumOyuncuRaporuKulupDonemi[];
+  kulupSayisi?: number;
+  kiralikSayisi?: number;
+  milli?: {
+    takimId?: number;
+    takim?: string;
+    logo?: string;
+    mac?: number;
+    gol?: number;
+    ilkYil?: number;
+    sonYil?: number;
+    guncelKadroda?: boolean;
+  }[];
+}
+
+/** Başarılar: modele cümle yazdırılmaz (`yorum` hiç gelmez). */
+export interface PremiumOyuncuRaporuBasarilar {
+  toplam?: number;
+  oduller?: { ad?: string; adet?: number; tur?: string; sonSezon?: string }[];
+}
+
+/** Bölümler sözleşmenin sırasıyla; verisi olmayan bölüm yok (gerekçesi `eksikler`'de). */
+export interface PremiumOyuncuRaporuBolumleri {
+  mevkiProfili?: PremiumOyuncuRaporuMevkiProfili;
+  form?: PremiumOyuncuRaporuForm;
+  yetenek?: PremiumOyuncuRaporuYetenek;
+  deger?: PremiumOyuncuRaporuDeger;
+  sahadaKalma?: PremiumOyuncuRaporuSahadaKalma;
+  kariyer?: PremiumOyuncuRaporuKariyer;
+  basarilar?: PremiumOyuncuRaporuBasarilar;
+}
+
+/**
+ * Raporun içeriği (uygulamanın HAZIR gövdesi + satırın durumu + başlığın kaynağı): veri hesaplanmışsa gizliye
+ * rağmen; verisiz satırda bölümsüz + `eksikler`, metin yok.
+ */
+export interface PremiumOyuncuRaporu {
+  oyuncuId: number;
+  id: number;
+  durum: string;
+  kunye?: PremiumOyuncuRaporuKunye | null;
+  baslik?: string;
+  /** MODEL | KOD — modelin başlığı kurallardan geçmediyse kodun başlığı ("<Ad> için scout raporu"). */
+  baslikKaynagi?: string;
+  giris?: string;
+  bolumler?: PremiumOyuncuRaporuBolumleri;
+  /** Yazılmayan bölüm → Türkçe gerekçe. */
+  eksikler?: Record<string, string>;
+  uretildi?: string;
+}
+
+export interface PremiumOyuncuRaporuDefterSatiri {
+  zaman: string;
+  basarili: boolean;
+  /** ISTEK | YENILEME | ELLE */
+  sebep?: string | null;
+  model?: string | null;
+  girdiToken?: number | null;
+  ciktiToken?: number | null;
+  maliyet?: number | null;
+  sureMs?: number | null;
+  hata?: string | null;
+  isteyen?: string | null;
+}
+
+export interface PremiumOyuncuRaporuDetayi {
+  satir: PremiumOyuncuRaporuSatiri;
+  kunye?: PremiumOyuncuRaporuKunye | null;
+  rapor?: PremiumOyuncuRaporu | null;
+  defter: PremiumOyuncuRaporuDefterSatiri[];
+}
+
+export interface PremiumOyuncuRaporuUretYaniti {
   kuyrukta: boolean;
   id: number;
   /** Elle üretimde: yeni satır mı açıldı (yoksa var olan satır yeniden üretime işaretlendi). */
