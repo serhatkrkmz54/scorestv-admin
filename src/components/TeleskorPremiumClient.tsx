@@ -56,6 +56,7 @@ import MacAnalizleriSekmesi from "./premium/MacAnalizleriSekmesi";
 import TransferRaporlariSekmesi from "./premium/TransferRaporlariSekmesi";
 import BrifinglerSekmesi from "./premium/BrifinglerSekmesi";
 import OyuncuRaporlariSekmesi from "./premium/OyuncuRaporlariSekmesi";
+import LejyonerSekmesi from "./premium/LejyonerSekmesi";
 import DosyalarSekmesi, { DosyaHazirlatModal, IstihbaratBolumu, hazirlatMesaji } from "./premium/DosyalarSekmesi";
 import KalibrasyonSekmesi, { OlasilikSiniriNotu, RehberIsabetTablosu } from "./premium/KalibrasyonSekmesi";
 import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, kutuSinifi, sayi, tarih } from "./premium/ortak";
@@ -83,6 +84,8 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, kutuSinifi, sayi, tarih }
  * ayrıntı, gizle / göster, yeniden ya da takım + maç / hafta ile üret) ·
  * Scout raporları (V120 oyuncu scout raporu: sayaçlar, durum süzgeci, arama, imleçli liste, ayrıntı, gizle / göster,
  * yeniden ya da oyuncu kimliğiyle üret) ·
+ * Lejyoner bülteni (V121 yurt dışındaki millî oyuncuların haftası: haftalar, ayrıntı, gizle / göster, yeniden ya da
+ * hafta ile üret; elle liste EKLE / CIKAR; motorun bugünkü listesinin önizlemesi) ·
  * Bildirimler (V105 favori takım bildirimleri, salt okuma) · Haftalık yarışma
  * (V107: sıralama, kazananlar, elle ödeme) · Anketler (V109: yaz, yayımla, kapat, sonuç, yorumlar) · Erken
  * erişim (yalnız Premium'a açık özellikler) · Maç seç (herhangi bir maç için elle üretim; V100 iki takımın dosyası) ·
@@ -107,6 +110,7 @@ type Sekme =
   | "transfer"
   | "brifing"
   | "scout"
+  | "lejyoner"
   | "bildirimler"
   | "yarisma"
   | "anketler"
@@ -131,6 +135,7 @@ const SEKMELER: { kod: Sekme; ad: string }[] = [
   { kod: "transfer", ad: "Transfer raporları" },
   { kod: "brifing", ad: "Brifing ve bülten" },
   { kod: "scout", ad: "Scout raporları" },
+  { kod: "lejyoner", ad: "Lejyoner bülteni" },
   { kod: "bildirimler", ad: "Bildirimler" },
   { kod: "yarisma", ad: "Haftalık yarışma" },
   { kod: "anketler", ad: "Anketler" },
@@ -309,6 +314,8 @@ export default function TeleskorPremiumClient() {
   const [transferRapor, setTransferRapor] = useState<number | null>(null);
   // Bildirimler sekmesindeki "Bülten · <hafta>": Brifing ve bülten sekmesi bültenlere ve o haftaya süzülü açılır.
   const [bultenHafta, setBultenHafta] = useState<string | null>(null);
+  // Bildirimler sekmesindeki "Lejyoner · <hafta>": Lejyoner bülteni sekmesi o haftanın ayrıntısıyla açılır.
+  const [lejyonerHafta, setLejyonerHafta] = useState<string | null>(null);
 
   function transferRaporunuAc(id: number) {
     setTransferRapor(id);
@@ -318,6 +325,11 @@ export default function TeleskorPremiumClient() {
   function bultenHaftasiniAc(hafta: string) {
     setBultenHafta(hafta);
     setSekme("brifing");
+  }
+
+  function lejyonerHaftasiniAc(hafta: string) {
+    setLejyonerHafta(hafta);
+    setSekme("lejyoner");
   }
 
   function sorulariGoster(macId: number) {
@@ -335,7 +347,7 @@ export default function TeleskorPremiumClient() {
             AI maç rehberi: kimin okuyacağı, kime Premium verildiği, hangi maçlara rehber üretildiği,
             takım dosyaları, maliyet, tutma karnesi, okunma ölçümü, &quot;Bu maça sor&quot; soruları ve &quot;Kuponumu
             yorumla&quot;, koç ve karşılaştırma yorumları, &quot;Ne kaçırdım?&quot; canlı özetleri, maç sonu analizleri,
-            transfer etki raporları, maç günü brifingleri ve Pazartesi bültenleri, oyuncu scout raporları, favori takım bildirimleri, haftalık tahmin yarışması, anketler, erken erişim,
+            transfer etki raporları, maç günü brifingleri ve Pazartesi bültenleri, oyuncu scout raporları, lejyoner bülteni, favori takım bildirimleri, haftalık tahmin yarışması, anketler, erken erişim,
             ücretsiz ekranlardaki kancalar ve ücretsiz hak. Her
             değişiklik gerekçe
             ister ve Denetim Kaydı&apos;na geçer. Claude anahtarı ve tur aralığı panelde değil, sunucunun .env
@@ -352,6 +364,7 @@ export default function TeleskorPremiumClient() {
               if (s.kod === "sorular") setSoruMacId(null);
               if (s.kod === "transfer") setTransferRapor(null);
               if (s.kod === "brifing") setBultenHafta(null);
+              if (s.kod === "lejyoner") setLejyonerHafta(null);
               setSekme(s.kod);
             }}
           >
@@ -377,8 +390,13 @@ export default function TeleskorPremiumClient() {
       )}
       {sekme === "brifing" && <BrifinglerSekmesi key={bultenHafta ?? "tum"} baslangicHafta={bultenHafta} />}
       {sekme === "scout" && <OyuncuRaporlariSekmesi />}
+      {sekme === "lejyoner" && <LejyonerSekmesi key={lejyonerHafta ?? "tum"} baslangicHafta={lejyonerHafta} />}
       {sekme === "bildirimler" && (
-        <BildirimlerSekmesi transferRaporuAc={transferRaporunuAc} bultenHaftasiAc={bultenHaftasiniAc} />
+        <BildirimlerSekmesi
+          transferRaporuAc={transferRaporunuAc}
+          bultenHaftasiAc={bultenHaftasiniAc}
+          lejyonerHaftasiAc={lejyonerHaftasiniAc}
+        />
       )}
       {sekme === "yarisma" && <YarismaSekmesi />}
       {sekme === "anketler" && <AnketlerSekmesi />}
@@ -406,6 +424,8 @@ export default function TeleskorPremiumClient() {
               "okuyabilir\" ayarında (Herkes ve Üyeler kipinde ücretsiz, Yalnız Premium kipinde abonelik ister). Erişim, " +
               "günlük tavan, tazelik, en az yenileme aralığı ve kişi başı saatlik tetikleme ayarları Scout raporları " +
               "sekmesinde de (modeli maç analiziyle ortak)."}
+            {" Lejyoner bülteni her Pazartesi geçen hafta için bir kez hazırlanır; millî takım, oyuncu sayısı ve radar " +
+              "günü ayarları ile elle liste (Ekle / Çıkar) Lejyoner bülteni sekmesinde de (modeli maç analiziyle ortak)."}
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>

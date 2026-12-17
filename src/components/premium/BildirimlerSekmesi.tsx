@@ -18,7 +18,9 @@ import { Kutu, gunYaz, kutuSinifi, okumaHatasi, sayi, tarih } from "./ortak";
  * maçı yok (`macId` 0), satırda `hedef: "trr:<rapor>"`; "Rapor #…" Transfer raporları sekmesinde o raporu açar.
  * V119: "Pazartesi bülteni hazır" (BULTEN) — kullanıcı başına haftada bir, maçı yok, `hedef: "blt:<hafta>"`; "Bülten ·
  * <hafta>" Brifing ve bülten sekmesini bültenlere ve o haftaya süzerek açar (`takimId` favori sırasıyla ilk hazır
- * bültenin takımı).
+ * bültenin takımı). V121: "Lejyoner bülteni hazır" (LEJYONER) — kullanıcı başına haftada bir, maçı yok, `takimId` millî
+ * takım, `hedef: "lj:<hafta>"`; "Lejyoner · <hafta>" Lejyoner bülteni sekmesini o haftanın ayrıntısıyla açar (hedefi
+ * olmayan eski satırda bağlantı yok).
  */
 const BOYUT = 50;
 
@@ -29,9 +31,10 @@ const TUR_ADI: Record<PremiumBildirimTuru, string> = {
   MAC_ANALIZI: "Maç analizi hazır",
   TRANSFER: "Transfer raporu hazır",
   BULTEN: "Pazartesi bülteni hazır",
+  LEJYONER: "Lejyoner bülteni hazır",
 };
 
-const TURLER: PremiumBildirimTuru[] = ["REHBER", "KADRO", "OLASILIK", "MAC_ANALIZI", "TRANSFER", "BULTEN"];
+const TURLER: PremiumBildirimTuru[] = ["REHBER", "KADRO", "OLASILIK", "MAC_ANALIZI", "TRANSFER", "BULTEN", "LEJYONER"];
 
 const AYARLAR = [
   "premium_bildirim_acik",
@@ -43,6 +46,7 @@ const AYARLAR = [
   "premium_bildirim_mac_analizi",
   "premium_bildirim_transfer",
   "premium_bildirim_bulten",
+  "premium_bildirim_lejyoner",
 ];
 
 /** "trr:<rapor kimliği>" → kimlik (V118 transfer bildirimi); başka hedef null. */
@@ -57,14 +61,23 @@ function bultenHaftasi(hedef?: string | null): string | null {
   return m ? m[1] : null;
 }
 
+/** "lj:<hafta>" → haftanın Pazartesisi, YYYY-AA-GG (V121 lejyoner bülteni bildirimi); başka hedef null. */
+function lejyonerHaftasi(hedef?: string | null): string | null {
+  const m = /^lj:(\d{4}-\d{2}-\d{2})$/.exec(hedef ?? "");
+  return m ? m[1] : null;
+}
+
 export default function BildirimlerSekmesi({
   transferRaporuAc,
   bultenHaftasiAc,
+  lejyonerHaftasiAc,
 }: {
   /** Transfer raporları sekmesini o raporun ayrıntısıyla açar (verilmezse "Rapor #…" düz yazı). */
   transferRaporuAc?: (id: number) => void;
   /** Brifing ve bülten sekmesini o haftanın bültenlerine süzerek açar (verilmezse "Bülten · …" düz yazı). */
   bultenHaftasiAc?: (hafta: string) => void;
+  /** Lejyoner bülteni sekmesini o haftanın ayrıntısıyla açar (verilmezse "Lejyoner · …" düz yazı). */
+  lejyonerHaftasiAc?: (hafta: string) => void;
 } = {}) {
   const [tur, setTur] = useState<PremiumBildirimTuru | null>(null);
   const [sayfa, setSayfa] = useState(0);
@@ -99,12 +112,14 @@ export default function BildirimlerSekmesi({
   const macAnaliziKayitli = d?.kayitli.macAnalizi;
   const transferKayitli = d?.kayitli.transferRaporu;
   const bultenKayitli = d?.kayitli.bulten;
+  const lejyonerKayitli = d?.kayitli.lejyoner;
   const kutuSayisi =
     1 +
     turler.length +
     (macAnaliziKayitli != null ? 1 : 0) +
     (transferKayitli != null ? 1 : 0) +
-    (bultenKayitli != null ? 1 : 0);
+    (bultenKayitli != null ? 1 : 0) +
+    (lejyonerKayitli != null ? 1 : 0);
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -144,6 +159,13 @@ export default function BildirimlerSekmesi({
               baslik="Bülten bildirimi açık"
               deger={sayi(bultenKayitli)}
               ipucu="1.0.131 ve sonrası uygulamada bülten bildirimini tanıyan ve açık tutan hesap"
+            />
+          )}
+          {lejyonerKayitli != null && (
+            <Kutu
+              baslik="Lejyoner bildirimi açık"
+              deger={sayi(lejyonerKayitli)}
+              ipucu="Lejyoner bülteni bildirimini tanıdığını bildiren uygulamada açık tutan hesap"
             />
           )}
         </div>
@@ -196,6 +218,7 @@ export default function BildirimlerSekmesi({
                 {d.bildirimler.map((b, i) => {
                   const rapor = b.tur === "TRANSFER" ? transferRaporu(b.hedef) : null;
                   const hafta = b.tur === "BULTEN" ? bultenHaftasi(b.hedef) : null;
+                  const ljHafta = b.tur === "LEJYONER" ? lejyonerHaftasi(b.hedef) : null;
                   return (
                     <tr key={b.id ?? i}>
                       <td style={{ whiteSpace: "nowrap" }}>{tarih(b.zaman)}</td>
@@ -209,7 +232,20 @@ export default function BildirimlerSekmesi({
                         {b.metin && <div className="cell-sub">{b.metin}</div>}
                       </td>
                       <td>
-                        {hafta != null ? (
+                        {ljHafta != null ? (
+                          lejyonerHaftasiAc ? (
+                            <button
+                              className="btn btn-ghost btn-sm"
+                              style={{ padding: "2px 8px" }}
+                              title="Lejyoner bülteni sekmesinde bu haftanın bülteni"
+                              onClick={() => lejyonerHaftasiAc(ljHafta)}
+                            >
+                              Lejyoner · {gunYaz(ljHafta)}
+                            </button>
+                          ) : (
+                            `Lejyoner · ${gunYaz(ljHafta)}`
+                          )
+                        ) : hafta != null ? (
                           bultenHaftasiAc ? (
                             <button
                               className="btn btn-ghost btn-sm"
@@ -235,7 +271,11 @@ export default function BildirimlerSekmesi({
                         ) : (
                           `Rapor #${rapor}`
                         )}
-                        {b.takimId ? <div className="cell-sub">takım #{b.takimId}</div> : null}
+                        {b.takimId ? (
+                          <div className="cell-sub">
+                            {b.tur === "LEJYONER" ? "millî takım" : "takım"} #{b.takimId}
+                          </div>
+                        ) : null}
                       </td>
                     </tr>
                   );

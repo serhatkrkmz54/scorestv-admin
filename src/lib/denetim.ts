@@ -139,6 +139,7 @@ export const OLAY_TR: Record<string, string> = {
   PREMIUM_TRANSFER_RAPORU_YONETILDI: "Premium transfer etki raporu yönetildi",
   PREMIUM_BRIFING_YONETILDI: "Premium brifing / bülten yönetildi",
   PREMIUM_OYUNCU_RAPORU_YONETILDI: "Premium scout raporu yönetildi",
+  PREMIUM_LEJYONER_YONETILDI: "Premium lejyoner bülteni yönetildi",
 
   // Bakım
   AUDIT_LOG_PRUNED: "Eski kayıtlar silindi",
@@ -217,6 +218,7 @@ export const YONETICI_OLAYLARI = [
   "PREMIUM_TRANSFER_RAPORU_YONETILDI",
   "PREMIUM_BRIFING_YONETILDI",
   "PREMIUM_OYUNCU_RAPORU_YONETILDI",
+  "PREMIUM_LEJYONER_YONETILDI",
   "BILDIRIM_UZLASTIRILDI",
   "SAYAC_SIFIRLANDI",
   "AUDIT_LOG_VIEWED",
@@ -262,6 +264,8 @@ export const KONU_TR: Record<string, string> = {
   "premium-transfer": "Premium transfer raporu",
   "premium-brifing": "Premium brifing / bülten",
   "premium-oyuncu": "Premium scout raporu",
+  "premium-lejyoner": "Premium lejyoner bülteni",
+  "premium-lejyoner-liste": "Premium lejyoner elle listesi",
   takim: "Takım",
 };
 

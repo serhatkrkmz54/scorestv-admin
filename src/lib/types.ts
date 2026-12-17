@@ -2703,7 +2703,7 @@ export interface PremiumKarsilastirmaYorumu extends PremiumYorumOrtak {
   bAd?: string | null;
 }
 
-export type PremiumBildirimTuru = "REHBER" | "KADRO" | "OLASILIK" | "MAC_ANALIZI" | "TRANSFER" | "BULTEN";
+export type PremiumBildirimTuru = "REHBER" | "KADRO" | "OLASILIK" | "MAC_ANALIZI" | "TRANSFER" | "BULTEN" | "LEJYONER";
 
 /** V105: favori takım bildirimleri defteri. */
 export interface PremiumBildirimDefteri {
@@ -2726,6 +2726,8 @@ export interface PremiumBildirimDefteri {
     transferRaporu?: number;
     /** V119: "Pazartesi bülteni hazır" bildirimini tanıyan (1.0.131+) ve açık tutan hesap (eski sunucuda yok). */
     bulten?: number;
+    /** V121: "Lejyoner bülteni hazır" bildirimini tanıyan ve açık tutan hesap (eski sunucuda yok). */
+    lejyoner?: number;
   };
   /** V115 öncesi sunucuda MAC_ANALIZI anahtarı yok. */
   son24Saat: Partial<Record<PremiumBildirimTuru, number>>;
@@ -2744,7 +2746,8 @@ export interface PremiumBildirimDefteri {
     kullaniciAdi?: string | null;
     /**
      * V118: TRANSFER satırında "trr:<rapor kimliği>"; V119: BULTEN satırında "blt:<hafta>" (haftanın Pazartesisi,
-     * YYYY-AA-GG; `takimId` favori sırasıyla ilk hazır bültenin takımı). İkisinde de maç yok (`macId` 0).
+     * YYYY-AA-GG; `takimId` favori sırasıyla ilk hazır bültenin takımı); V121: LEJYONER satırında "lj:<hafta>" (`takimId`
+     * millî takım). Üçünde de maç yok (`macId` 0).
      */
     hedef?: string | null;
   }[];
@@ -4386,6 +4389,243 @@ export interface PremiumOyuncuRaporuUretYaniti {
   /** Elle üretimde: yeni satır mı açıldı (yoksa var olan satır yeniden üretime işaretlendi). */
   yeni?: boolean;
   mesaj: string;
+}
+
+// ---- LEJYONER BÜLTENİ (V121, `/api/v1/admin/premium/lejyoner`; sözleşme 13) ----
+
+/** Sunucunun satır durumu. */
+export type PremiumLejyonerDurumu = "BEKLIYOR" | "ISLENIYOR" | "HAZIR" | "HATA" | "VERISIZ";
+/** HAFTA = olağan bülten; RADAR = millî maç yaklaşırken "millî takım radarı" bölümüyle. */
+export type PremiumLejyonerSurumu = "HAFTA" | "RADAR";
+
+/** Bültenin ana sayıları (`veri.sayilar`; listede de). */
+export interface PremiumLejyonerSayilari {
+  oyuncu?: number;
+  oynayan?: number;
+  mac?: number;
+  gol?: number;
+  asist?: number;
+  dakika?: number;
+}
+
+/** Hafta satırı (liste, ayrıntı ve gizle yanıtı aynı biçim). Null alan yazılmaz. */
+export interface PremiumLejyonerSatiri {
+  id: number;
+  /** Raporlanan haftanın Pazartesisi (YYYY-AA-GG). */
+  hafta: string;
+  milliTakim: number;
+  /** OTOMATIK | ELLE */
+  sebep: string;
+  surum: PremiumLejyonerSurumu | string;
+  durum: PremiumLejyonerDurumu | string;
+  gizli: boolean;
+  /** Yeniden üretim istendi; HAZIR içerik yenisi yazılana kadar kalır. */
+  yeniden: boolean;
+  deneme: number;
+  uretildi?: string;
+  /** HATA ya da VERISIZ'in sebebi (yenilemede son geçici hata). */
+  hata?: string;
+  maliyetUsd?: number | null;
+  sayilar?: PremiumLejyonerSayilari;
+  baslik?: string;
+}
+
+export interface PremiumLejyonerListesi {
+  /** En yeni hafta önce, en çok 52. */
+  bultenler: PremiumLejyonerSatiri[];
+  ayarlar: {
+    acik: boolean;
+    milliTakim: number;
+    limit: number;
+    radarGun: number;
+    bildirim: boolean;
+    /** Claude anahtarı var (üretim yapılabilir). */
+    calisiyor: boolean;
+  };
+  /** Son biten haftanın Pazartesisi (Pazartesi 05:00'ten önce bir önceki). */
+  sonHafta: string;
+}
+
+export interface PremiumLejyonerKart {
+  id?: number;
+  ad?: string;
+  logo?: string;
+}
+
+/** Oyuncunun bir haftalık özeti. */
+export interface PremiumLejyonerHaftasi {
+  mac?: number;
+  oynadi?: number;
+  ilk11?: number;
+  dakika?: number;
+  gol?: number;
+  asist?: number;
+  sari?: number;
+  kirmizi?: number;
+  ortPuan?: number | null;
+  milliMac?: number;
+}
+
+/** Oyuncunun haftadaki bir maçı (`maclar`). */
+export interface PremiumLejyonerMaci {
+  macId?: number;
+  tarih?: string;
+  ev?: boolean;
+  takim?: PremiumLejyonerKart;
+  rakip?: PremiumLejyonerKart;
+  lig?: PremiumLejyonerKart;
+  atti?: number;
+  yedi?: number;
+  /** G | B | M */
+  sonuc?: string;
+  ilk11?: boolean;
+  oynadi?: boolean;
+  dakika?: number;
+  gol?: number;
+  asist?: number;
+  sari?: number;
+  kirmizi?: number;
+  puan?: number;
+  milli?: boolean;
+}
+
+export interface PremiumLejyonerSakatligi {
+  tur?: number | string;
+  turAdi?: string;
+  sebep?: string;
+  baslangic?: string;
+  bitis?: string;
+  kacirdigiMac?: number;
+}
+
+/** Oyuncunun kartı (bölümler, oyuncu listesi, önizleme). */
+export interface PremiumLejyonerOyuncu {
+  id: number;
+  ad?: string;
+  foto?: string;
+  mevki?: string;
+  yas?: number;
+  takim?: PremiumLejyonerKart;
+  /** Kulübün ülkesi. */
+  ulke?: { ad?: string; bayrak?: string };
+  lig?: PremiumLejyonerKart;
+  deger?: number;
+  birim?: string;
+  milliKadro?: boolean;
+  /** Panelin elle listesinden (EKLE) geldi. */
+  elle?: boolean;
+  hafta?: PremiumLejyonerHaftasi;
+  maclar?: PremiumLejyonerMaci[];
+  sakatliklar?: PremiumLejyonerSakatligi[];
+  // Bölüme özgü alanlar.
+  /** lejyoner: skor = 3·gol + 2·asist + 2·max(0, ort − 6,5) + 0,5·ilk 11. */
+  skor?: number;
+  /** oynamayanlar: SAKAT | CEZALI | YEDEKTE | MAC_YOK. */
+  sebep?: string;
+  sebepMetni?: string;
+  /** sakatlananlar. */
+  tur?: number | string;
+  turAdi?: string;
+  baslangic?: string;
+  bitis?: string;
+  /** deger: pencere başındaki ve bugünkü değer. */
+  once?: number;
+  simdi?: number;
+  fark?: number;
+  yuzde?: number;
+}
+
+export interface PremiumLejyonerMilliMac {
+  macId?: number;
+  tarih?: string;
+  ev?: PremiumLejyonerKart;
+  deplasman?: PremiumLejyonerKart;
+  lig?: PremiumLejyonerKart;
+}
+
+/** Bölümler (yalnız verisi olanlar). */
+export interface PremiumLejyonerBolumleri {
+  lejyoner?: PremiumLejyonerOyuncu;
+  golAsist?: PremiumLejyonerOyuncu[];
+  puanlar?: PremiumLejyonerOyuncu[];
+  oynamayanlar?: PremiumLejyonerOyuncu[];
+  sakatlananlar?: PremiumLejyonerOyuncu[];
+  deger?: PremiumLejyonerOyuncu[];
+  milliRadar?: { maclar?: PremiumLejyonerMilliMac[]; kadro?: PremiumLejyonerOyuncu[] };
+}
+
+export interface PremiumLejyonerVeri {
+  hafta?: string;
+  baslangic?: string;
+  bitis?: string;
+  surum?: string;
+  milliTakim?: { id?: number; ad?: string; taslak?: boolean };
+  sayilar?: PremiumLejyonerSayilari;
+  bolumler?: PremiumLejyonerBolumleri;
+  oyuncular?: PremiumLejyonerOyuncu[];
+  milliMaclar?: PremiumLejyonerMilliMac[];
+}
+
+/** Modelin metni: başlık, giriş ve bölüm başına en çok bir cümle. */
+export interface PremiumLejyonerMetin {
+  baslik?: string;
+  giris?: string;
+  bolumler?: Record<string, string>;
+  /** MODEL | KOD ("Lejyoner bülteni: 7-13 Aralık"; modelinki kurallardan geçmedi). */
+  baslikKaynagi?: string;
+}
+
+export interface PremiumLejyonerDefterSatiri {
+  zaman: string;
+  sebep?: string;
+  basarili: boolean;
+  model?: string;
+  girdiToken?: number;
+  ciktiToken?: number;
+  maliyetUsd?: number;
+  sureMs?: number;
+  hata?: string;
+  /** Elle isteyen yöneticinin kullanıcı adı. */
+  isteyen?: string;
+}
+
+/** Bir bülten: satır + veri + metin (gizliye rağmen) + üretim defteri. */
+export interface PremiumLejyonerDetayi extends PremiumLejyonerSatiri {
+  veri: PremiumLejyonerVeri;
+  metin: PremiumLejyonerMetin;
+  defter: PremiumLejyonerDefterSatiri[];
+}
+
+export interface PremiumLejyonerUretYaniti {
+  kuyrukta: boolean;
+  id: number;
+  hafta?: string;
+  mesaj: string;
+}
+
+export type PremiumLejyonerIslem = "EKLE" | "CIKAR";
+
+/** Elle liste satırı: EKLE kuralları atlar, CIKAR her şeyi ezer (oyuncu başına tek satır). */
+export interface PremiumLejyonerListeSatiri {
+  oyuncuId: number;
+  islem: PremiumLejyonerIslem | string;
+  ad?: string;
+  not?: string;
+  yapanId?: number;
+  olusturuldu?: string | null;
+}
+
+/** Motorun bugünkü listesi (son 7 gün, elle listeyle). */
+export interface PremiumLejyonerOnizleme {
+  baslangic: string;
+  bitis: string;
+  /** Kurallardan geçen aday sayısı (oyuncu sınırından önce). */
+  aday?: number;
+  milliTakim?: { id?: number; ad?: string; taslak?: boolean } | null;
+  ulke?: { id?: number; ad?: string; bayrak?: string } | null;
+  oyuncular: PremiumLejyonerOyuncu[];
+  /** Elle listedeki CIKAR kimlikleri (listede yoklar). */
+  cikarilanlar: number[];
 }
 
 // ---- ORANLAR (`/api/v1/admin/oranlar/*`; ayrıntılı oyunlar V117) ----

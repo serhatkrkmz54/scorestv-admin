@@ -5,7 +5,7 @@ import { teleskorAdmin, teleskorResponse } from "@/lib/teleskor-guard";
 
 /**
  * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99, V100, V101, katman 4, V102,
- * V104-V107, V109, V113, V115, V118, V119, V120).
+ * V104-V107, V109, V113, V115, V118, V119, V120, V121).
  *
  * Kural api-1'de (gerekçe, süre, denetim kaydı); burası yalnız yöneticiyi
  * doğrular ve İZİNLİ yöntem + yol çiftlerini geçirir. Listede olmayan her
@@ -92,6 +92,17 @@ const IZINLI: { yontem: string; kalip: RegExp }[] = [
   { yontem: "POST", kalip: /^oyuncu-raporlari\/uret$/ },
   { yontem: "POST", kalip: new RegExp(`^oyuncu-raporlari/${KIMLIK}/yeniden$`) },
   { yontem: "PUT", kalip: new RegExp(`^oyuncu-raporlari/${KIMLIK}/gizli$`) },
+  // V121: lejyoner bülteni (haftalar, ayrıntı, hafta ile elle üretim, yeniden üretim, gizle / yayına al), elle liste
+  // (EKLE / CIKAR yaz, sil — gerekçe gövdede) ve motorun bugünkü listesinin önizlemesi.
+  { yontem: "GET", kalip: /^lejyoner$/ },
+  { yontem: "GET", kalip: new RegExp(`^lejyoner/${KIMLIK}$`) },
+  { yontem: "POST", kalip: /^lejyoner\/uret$/ },
+  { yontem: "POST", kalip: new RegExp(`^lejyoner/${KIMLIK}/yeniden$`) },
+  { yontem: "PUT", kalip: new RegExp(`^lejyoner/${KIMLIK}/gizli$`) },
+  { yontem: "GET", kalip: /^lejyoner\/liste$/ },
+  { yontem: "PUT", kalip: /^lejyoner\/liste$/ },
+  { yontem: "DELETE", kalip: new RegExp(`^lejyoner/liste/${KIMLIK}$`) },
+  { yontem: "GET", kalip: /^lejyoner\/onizleme$/ },
 ];
 
 /** Yol başına geçirilen sorgu parametreleri (başkası atılır). */

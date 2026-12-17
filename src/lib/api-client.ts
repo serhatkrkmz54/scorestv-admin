@@ -43,6 +43,13 @@ import type {
   PremiumOyuncuRaporuSatiri,
   PremiumOyuncuRaporuSuzgeci,
   PremiumOyuncuRaporuUretYaniti,
+  PremiumLejyonerDetayi,
+  PremiumLejyonerIslem,
+  PremiumLejyonerListeSatiri,
+  PremiumLejyonerListesi,
+  PremiumLejyonerOnizleme,
+  PremiumLejyonerSatiri,
+  PremiumLejyonerUretYaniti,
   OranDurumu,
   OranOyunu,
   PremiumYarismaHaftasi,
@@ -1368,6 +1375,69 @@ export async function apiPremiumOyuncuRaporuGizle(
 ): Promise<PremiumOyuncuRaporuSatiri> {
   const res = await fetch(`/api/teleskor/premium/oyuncu-raporlari/${id}/gizli`, jsonInit("PUT", { gizli, reason }));
   return parse<PremiumOyuncuRaporuSatiri>(res);
+}
+
+/** V121: lejyoner bültenleri (en yeni hafta önce, en çok 52) + özelliğin ayarları + son biten hafta. */
+export async function apiPremiumLejyonerler(): Promise<PremiumLejyonerListesi> {
+  const res = await fetch(`/api/teleskor/premium/lejyoner`, { cache: "no-store" });
+  return parse<PremiumLejyonerListesi>(res);
+}
+
+/** V121: bir bülten — satır, veri, metin (gizliye rağmen) ve üretim defteri; yoksa 404. */
+export async function apiPremiumLejyoner(id: number): Promise<PremiumLejyonerDetayi> {
+  const res = await fetch(`/api/teleskor/premium/lejyoner/${id}`, { cache: "no-store" });
+  return parse<PremiumLejyonerDetayi>(res);
+}
+
+/**
+ * V121: bir haftanın bültenini elle üret — 202. `hafta` bir Pazartesi (YYYY-AA-GG; boşsa son biten hafta). Pazartesi
+ * değil 400; hafta bitmedi, panel kapalı, Claude anahtarı yok ya da şu an hazırlanıyor 409 (mesaj api-1'in).
+ */
+export async function apiPremiumLejyonerUret(hafta: string | null, reason: string): Promise<PremiumLejyonerUretYaniti> {
+  const res = await fetch(`/api/teleskor/premium/lejyoner/uret`, jsonInit("POST", { hafta, reason }));
+  return parse<PremiumLejyonerUretYaniti>(res);
+}
+
+/** V121: bülteni yeniden üret — 202; HAZIR içerik yenisi yazılana kadar uygulamada kalır. */
+export async function apiPremiumLejyonerYeniden(id: number, reason: string): Promise<PremiumLejyonerUretYaniti> {
+  const res = await fetch(`/api/teleskor/premium/lejyoner/${id}/yeniden`, jsonInit("POST", { reason }));
+  return parse<PremiumLejyonerUretYaniti>(res);
+}
+
+/** V121: bülteni gizle / yayına al (gizli bülten uygulamada yok). Yanıt güncel satır. */
+export async function apiPremiumLejyonerGizle(id: number, gizli: boolean, reason: string): Promise<PremiumLejyonerSatiri> {
+  const res = await fetch(`/api/teleskor/premium/lejyoner/${id}/gizli`, jsonInit("PUT", { gizli, reason }));
+  return parse<PremiumLejyonerSatiri>(res);
+}
+
+/** V121: panelin elle listesi (EKLE kuralları atlar, CIKAR her şeyi ezer). */
+export async function apiPremiumLejyonerListe(): Promise<PremiumLejyonerListeSatiri[]> {
+  const res = await fetch(`/api/teleskor/premium/lejyoner/liste`, { cache: "no-store" });
+  return (await parse<{ liste?: PremiumLejyonerListeSatiri[] }>(res)).liste ?? [];
+}
+
+/** V121: elle listeye yaz (oyuncu başına tek satır; varsa üzerine yazılır). Yanıt güncel liste. */
+export async function apiPremiumLejyonerListeyeYaz(p: {
+  oyuncuId: number;
+  islem: PremiumLejyonerIslem;
+  ad?: string | null;
+  not?: string | null;
+  reason: string;
+}): Promise<PremiumLejyonerListeSatiri[]> {
+  const res = await fetch(`/api/teleskor/premium/lejyoner/liste`, jsonInit("PUT", p));
+  return (await parse<{ liste?: PremiumLejyonerListeSatiri[] }>(res)).liste ?? [];
+}
+
+/** V121: elle listeden sil (oyuncu yeniden kurallarla değerlendirilir); listede yoksa 404. Yanıt güncel liste. */
+export async function apiPremiumLejyonerListedenSil(oyuncuId: number, reason: string): Promise<PremiumLejyonerListeSatiri[]> {
+  const res = await fetch(`/api/teleskor/premium/lejyoner/liste/${oyuncuId}`, jsonInit("DELETE", { reason }));
+  return (await parse<{ liste?: PremiumLejyonerListeSatiri[] }>(res)).liste ?? [];
+}
+
+/** V121: motorun bugünkü listesi (son 7 gün, elle listeyle) — kim girdi, kim çıktı. Motor kapalı 503. */
+export async function apiPremiumLejyonerOnizleme(): Promise<PremiumLejyonerOnizleme> {
+  const res = await fetch(`/api/teleskor/premium/lejyoner/onizleme`, { cache: "no-store" });
+  return parse<PremiumLejyonerOnizleme>(res);
 }
 
 /** V107: haftalık yarışmanın bir haftası (hafta = o haftanın herhangi bir günü, YYYY-MM-DD; boşsa bu hafta). */
