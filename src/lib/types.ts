@@ -2279,6 +2279,11 @@ export interface PremiumOzet {
      * ulaşılamazsa ya da eski sunucuda alan yok.
      */
     bugunOyuncuRaporuZiyaretci?: number;
+    /**
+     * V124: bugün okunan kupon fotoğrafı (modelin başarılı okuması, görselde kupon bulunmayan dâhil; hata hariç,
+     * Türkiye günü). Eski sunucuda alan yok.
+     */
+    bugunKuponGorsel?: number;
   };
   gunluk: {
     gun: string;
@@ -2547,6 +2552,8 @@ export interface PremiumOlcum {
     bulten?: PremiumYorumOlcumu;
     /** V120: oyuncu scout raporları (eski sunucuda yok). */
     oyuncu?: PremiumYorumOlcumu;
+    /** V124: kupon fotoğrafı okumaları (maliyet defterden, kalıcı; eski sunucuda yok). */
+    kuponGorsel?: PremiumYorumOlcumu;
   };
 }
 
@@ -2792,6 +2799,57 @@ export interface PremiumKuponYorumSayfasi {
   sayfa?: number;
   boyut?: number;
   satirlar: PremiumKuponYorumu[];
+}
+
+// ---- Kupon fotoğrafı okumaları (V124, GET /api/v1/admin/premium/kupon-gorselleri; görsel YOK) ----
+
+/**
+ * Bir kupon fotoğrafı okuması (panel defteri). Görselin kendisi saklanmaz ve
+ * hiçbir yanıtta yok; okumanın doğruluğu sayılarla izlenir. Sunucu boş alanı
+ * yazmaz (bekleyen ya da zaman aşımına düşen satırda model / token yok).
+ */
+export interface PremiumKuponGorseli {
+  id: number;
+  userId: number;
+  /** Hesap silinmişse yok. */
+  kullaniciAdi?: string | null;
+  /** Panel işleyicinin iç durumunu da görür: ISLENIYOR (kullanıcıya BEKLIYOR görünür). */
+  durum: "BEKLIYOR" | "ISLENIYOR" | "HAZIR" | "HATA" | string;
+  /** Yükleme anı. */
+  zaman: string;
+  /** HAZIR ya da HATA'ya düştüğü an. */
+  islendi?: string | null;
+  /** Yalnız HAZIR: modelin görselde kupon görüp görmediği (false → hak iade edilmez). */
+  kupon?: boolean | null;
+  /** Yalnız HAZIR: okunan ayak sayısı ve bunlardan maçı + türü eşleşen (yorumlanabilir) ayak sayısı. */
+  okunanAyak?: number | null;
+  hazirAyak?: number | null;
+  /**
+   * Ayak durumlarının sayısı (HAZIR, BELIRSIZ, BULUNAMADI, BASKETBOL, DESTEKLENMIYOR,
+   * ESKI, UZAK, TEKRAR, OKUNAMADI); okunmamış satırda boş.
+   */
+  durumlar?: Record<string, number> | null;
+  model?: string | null;
+  girdiToken?: number | null;
+  ciktiToken?: number | null;
+  maliyet?: number | null;
+  sureMs?: number | null;
+  /** Kullanıcının gördüğü Türkçe sebep (HATA). */
+  hata?: string | null;
+  /** Yalnız panelde: son başarısız denemenin teknik sebebi (defterden). */
+  teknikHata?: string | null;
+  /** Geçici hatadan sonra yapılan yeniden deneme sayısı. */
+  deneme?: number | null;
+  /** Okumadan yazılan kupon yorumu (yorum silinirse yok). */
+  yorumId?: number | null;
+  yorumaDondu?: boolean | null;
+}
+
+export interface PremiumKuponGorselSayfasi {
+  toplam: number;
+  sayfa?: number;
+  boyut?: number;
+  satirlar: PremiumKuponGorseli[];
 }
 
 export interface PremiumMac {

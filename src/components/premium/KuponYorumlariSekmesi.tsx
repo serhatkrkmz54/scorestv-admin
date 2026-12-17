@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiPremiumKuponYorumlari, apiPremiumKuponYorumuSil } from "@/lib/api-client";
 import type { PremiumKuponAyagi, PremiumKuponHesabi, PremiumKuponYorumSayfasi, PremiumKuponYorumu } from "@/lib/types";
 import TeleskorOnayModal from "../TeleskorOnayModal";
 import TeleskorAyarlarClient from "../TeleskorAyarlarClient";
 import { Kutu, MetinKutusu, dolar, okumaHatasi, sayi, tarih } from "./ortak";
+import KuponGorselleriBolumu from "./KuponGorselleriBolumu";
 
 /**
  * "KUPONUMU YORUMLA" DEFTERİ (api-1 V102, `GET/DELETE /admin/premium/kupon-yorumlari`).
@@ -23,6 +24,11 @@ import { Kutu, MetinKutusu, dolar, okumaHatasi, sayi, tarih } from "./ortak";
  *
  * <p>Tepede kupon yorumu ve canlı olasılık ayarları — Ayarlar sekmesindeki
  * satırların aynısı (aynı gerekçe ve denetim akışı, kaydedildiği an geçerli).
+ *
+ * <p>V124: altta "Kupon fotoğrafı okumaları" (`KuponGorselleriBolumu`: kendi
+ * ayarları, okumaların defteri; görsel yok). Fotoğraftan okunup yorumlatılan
+ * satırın "Yorum #N" düğmesi bu listedeki yorumu açar: yorum bu sayfada değilse
+ * listeden (en yeni önce) sayfa sayfa aranır.
  */
 const KUPON_AYARLARI = [
   "premium_kupon_acik",
@@ -103,6 +109,17 @@ function oranYaz(n: number | null | undefined): string {
   return n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+/** Listedeki yorum satırına kayar ve kısa bir süre işaretler (satır çizildikten sonra). */
+function yorumaKay(id: number) {
+  requestAnimationFrame(() => {
+    const el = document.getElementById(`kupon-yorum-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ block: "start", behavior: "smooth" });
+    el.classList.add("ayar-vurgu");
+    setTimeout(() => el.classList.remove("ayar-vurgu"), 2500);
+  });
+}
+
 function macAdi(a: Pick<PremiumKuponAyagi, "mac" | "macId">): string {
   return a.mac || `Maç #${a.macId}`;
 }
@@ -123,6 +140,8 @@ export default function KuponYorumlariSekmesi() {
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [acik, setAcik] = useState<Set<number>>(() => new Set());
   const [sil, setSil] = useState<PremiumKuponYorumu | null>(null);
+  // Fotoğraf okumasından "Yorum #N": bu sayfada yoksa aranan yorum (sayfa yüklenince bakılır).
+  const aranan = useRef<number | null>(null);
 
   const anahtar = `${sayfa}|${surum}`;
 
@@ -134,6 +153,22 @@ export default function KuponYorumlariSekmesi() {
         if (iptal) return;
         setVeri({ anahtar: istenen, s });
         setHata(null);
+        const hedef = aranan.current;
+        if (hedef == null) return;
+        if (s.satirlar.some((k) => k.id === hedef)) {
+          aranan.current = null;
+          setAcik((a) => new Set(a).add(hedef));
+          yorumaKay(hedef);
+          return;
+        }
+        // Liste en yeni önce (kimlik azalan): hedef bu sayfanın en küçüğünden de küçükse sonraki sayfada olabilir.
+        const enKucuk = s.satirlar.length ? Math.min(...s.satirlar.map((k) => k.id)) : null;
+        if (enKucuk != null && hedef < enKucuk && (sayfa + 1) * BOYUT < s.toplam) {
+          setSayfa(sayfa + 1);
+          return;
+        }
+        aranan.current = null;
+        setBilgi(`Kupon yorumu #${hedef} listede yok (silinmiş olabilir).`);
       },
       (e) => {
         if (!iptal) setHata(okumaHatasi(e, "Kupon yorumları", "V102"));
@@ -151,6 +186,21 @@ export default function KuponYorumlariSekmesi() {
       else y.add(id);
       return y;
     });
+  }
+
+  /** Fotoğraf okumasının "Yorum #N" düğmesi: yorum bu sayfadaysa açılır, değilse listede aranır. */
+  function yorumaGit(id: number) {
+    setBilgi(null);
+    const satirlar = veri?.s.satirlar ?? [];
+    if (satirlar.some((k) => k.id === id)) {
+      setAcik((a) => new Set(a).add(id));
+      yorumaKay(id);
+      return;
+    }
+    aranan.current = id;
+    // Baştan aranır (kimlik azalan); sayfa zaten 0 ise yeniden yüklenir.
+    setSayfa(0);
+    setSurum((x) => x + 1);
   }
 
   async function yorumuSil(k: PremiumKuponYorumu, gerekce: string) {
@@ -175,9 +225,14 @@ export default function KuponYorumlariSekmesi() {
             "saklanır; yapay zekânın yorumu kuyruktan gelir. Hata alan yorumun hakkı kullanıcıya geri verilir " +
             '("Ücretsiz hak" rozetli satırda haftalık ücretsiz hak).'}
         </div>
-        <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={() => setSurum((x) => x + 1)}>
-          Yenile
-        </button>
+        <span style={{ marginLeft: "auto", display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+          <a className="btn btn-ghost btn-sm" href="#kupon-fotograflari">
+            Fotoğraf okumaları
+          </a>
+          <button className="btn btn-ghost btn-sm" onClick={() => setSurum((x) => x + 1)}>
+            Yenile
+          </button>
+        </span>
       </div>
       {hata && <div className="alert alert-error">{hata}</div>}
       {bilgi && <div className="alert alert-success">{bilgi}</div>}
@@ -200,7 +255,13 @@ export default function KuponYorumlariSekmesi() {
               const acikMi = acik.has(k.id);
               const ozet = ayakOzeti(k.hesap);
               return (
-                <div key={k.id} className="premium-soru" data-kupon={k.id}>
+                <div
+                  key={k.id}
+                  id={`kupon-yorum-${k.id}`}
+                  className="premium-soru"
+                  data-kupon={k.id}
+                  style={{ scrollMarginTop: 96 }}
+                >
                   <div className="premium-soru-ust">
                     {rozet(YORUM_DURUMU, k.durum)}
                     <span className="muted">{tarih(k.zaman)}</span>
@@ -285,6 +346,8 @@ export default function KuponYorumlariSekmesi() {
           </div>
         )}
       </div>
+
+      <KuponGorselleriBolumu yorumaGit={yorumaGit} />
 
       {sil && (
         <TeleskorOnayModal

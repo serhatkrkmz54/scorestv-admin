@@ -25,6 +25,8 @@ import { Kutu, dolar, gunYaz, hataMetni, kutuSinifi, ligListesi, okumaHatasi, sa
  * sunucudan. V118: transfer etki raporu kutusu. V119: maç günü brifingi ve Pazartesi bülteni kutuları; huniye
  * uygulamanın üç adımı (brifing açıldı, brifing kancasına dokunuldu, bülten açıldı) — ad ve sıra yine sunucudan.
  * V120: oyuncu scout raporu kutusu; huniye iki adım (scout raporu açıldı, scout raporu kancasına dokunuldu) — sunucudan.
+ * V124: kupon fotoğrafı kutusu (okuma, hata, maliyet); huniye üç adım (seçici açıldı — uygulamanın; okundu ve
+ * yorumlatıldı — sunucunun, okuma satırlarından: satırlar 7 gün tutulduğu için uzun dönemde yalnız son 7 gün).
  *
  * <p>"Otomatik üretimden çıkar": ligi `premium_rehber_ligler` ayarından
  * çıkarır — Ayarlar sekmesinin AYNI yazma yolu (`PUT /ayarlar/{anahtar}`,
@@ -42,7 +44,8 @@ const LIG_AYARI = "premium_rehber_ligler";
  * Uygulamanın değil sunucunun saydığı olaylar (sözleşme 4a): api-1
  * `PremiumOlcumDeposu`'nun kendi tablolarından saydıkları — V102 kupon,
  * V104 koç, V112 akıştaki kupon, V114 kullanılan tadım hakkı (iade edilen
- * hariç). Uygulamanın gönderdiği `KANCA_GORULDU` burada YOK.
+ * hariç), V124 kupon fotoğrafı okundu / yorumlatıldı. Uygulamanın gönderdiği
+ * `KANCA_GORULDU` ve `KUPON_GORSEL_ACILDI` burada YOK.
  */
 const SUNUCU_OLAYLARI = new Set([
   "REHBER_OKUNDU",
@@ -52,7 +55,12 @@ const SUNUCU_OLAYLARI = new Set([
   "KUPON_AKISTAN",
   "KOC_YORUMLATILDI",
   "TADIM_KULLANILDI",
+  "KUPON_GORSEL_OKUNDU",
+  "KUPON_GORSEL_YORUMLATILDI",
 ]);
+
+/** Okuma satırlarından sayılan huni adımları (V124): satır 7 gün tutulur, daha uzun dönemde yalnız son 7 gün. */
+const YEDI_GUNLUK_OLAYLAR = new Set(["KUPON_GORSEL_OKUNDU", "KUPON_GORSEL_YORUMLATILDI"]);
 
 /** Gün gün grafiğin çizgileri; ad varsa huniden gelir. */
 const GRAFIK_OLAYLARI: { olay: string; renk: string; yedekAd: string }[] = [
@@ -156,11 +164,16 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
   const bulten = o?.yorumlar.bulten ?? null;
   // V120: oyuncu scout raporları (eski api-1'de alan yok, kutu çizilmez).
   const oyuncu = o?.yorumlar.oyuncu ?? null;
-  // Kutu sayısı 4-12: tek kutuluk sıra kalmasın (5 ve 10 beşerli, 6 ve 9 üçerli, 8, 11 ve 12 dörtlü).
+  // V124: kupon fotoğrafı okumaları (eski api-1'de alan yok, kutu çizilmez).
+  const kuponGorsel = o?.yorumlar.kuponGorsel ?? null;
+  // Kutu sayısı 4-13: tek kutuluk sıra kalmasın (5, 10 ve 13 beşerli, 6 ve 9 üçerli, 8, 11 ve 12 dörtlü).
   const yorumKutusu =
-    4 + [dosya, kupon, canliOzet, macAnalizi, transfer, brifing, bulten, oyuncu].filter((x) => x != null).length;
+    4 +
+    [dosya, kupon, kuponGorsel, canliOzet, macAnalizi, transfer, brifing, bulten, oyuncu].filter((x) => x != null).length;
   const yorumSinifi = kutuSinifi(yorumKutusu);
-  const v115 = !!canliOzet || !!macAnalizi || !!transfer || !!brifing || !!bulten || !!oyuncu;
+  const v115 = !!canliOzet || !!macAnalizi || !!transfer || !!brifing || !!bulten || !!oyuncu || !!kuponGorsel;
+  // V124: huninin iki adımı okuma satırlarından (7 gün tutulur) — dönem 7 günden uzunsa not.
+  const yediGunNotu = !!o && o.donem.gun > 7 && o.huni.some((a) => YEDI_GUNLUK_OLAYLAR.has(a.olay));
   // api-1 10 Ara: lig satırında başlamış rehber sayıları; yoksa "okunmuyor" eski kuralla, açıklama eski metin.
   const baslamisAlani = !!o?.ligler.some((l) => l.basladiRehber != null && l.okunanBasladi != null);
 
@@ -205,6 +218,13 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
               sayar.
             </div>
             {o.huni.length === 0 ? <div className="muted">Bu dönemde olay yok.</div> : <Huni adimlar={o.huni} />}
+            {yediGunNotu && (
+              <div className="muted" style={{ fontSize: 12, marginTop: 10 }} data-yedi-gun-notu>
+                {'"Kupon fotoğrafı okundu" ve "Fotoğraftan okunan kupon yorumlatıldı" adımları okuma satırlarından ' +
+                  "sayılır; satırlar 7 gün tutulduğu için bu dönemde yalnız son 7 günün okumaları görünür (maliyet " +
+                  "kutusu kalıcı defterden)."}
+              </div>
+            )}
           </div>
 
           <div className="card card-pad">
@@ -272,6 +292,15 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                 deger={sayi(kupon.adet)}
                 ipucu={`yazılan · ${sayi(kupon.hata ?? 0)} hata · ${dolar(kupon.maliyet, 3)}${
                   kupon.adet > 0 ? ` · yorum başına ${dolar(kupon.maliyet / kupon.adet, 4)}` : ""
+                }`}
+              />
+            )}
+            {kuponGorsel && (
+              <Kutu
+                baslik="Kupon fotoğrafı"
+                deger={sayi(kuponGorsel.adet)}
+                ipucu={`okunan · ${sayi(kuponGorsel.hata ?? 0)} hata · ${dolar(kuponGorsel.maliyet, 3)}${
+                  kuponGorsel.adet > 0 ? ` · okuma başına ${dolar(kuponGorsel.maliyet / kuponGorsel.adet, 4)}` : ""
                 }`}
               />
             )}
@@ -347,6 +376,7 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                   (o.yorumlar.soru?.maliyet ?? 0) +
                   (dosya?.maliyet ?? 0) +
                   (kupon?.maliyet ?? 0) +
+                  (kuponGorsel?.maliyet ?? 0) +
                   (canliOzet?.maliyet ?? 0) +
                   (macAnalizi?.maliyet ?? 0) +
                   (transfer?.maliyet ?? 0) +

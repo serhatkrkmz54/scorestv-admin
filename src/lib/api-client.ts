@@ -17,6 +17,7 @@ import type {
   PremiumOlcum,
   PremiumSoruSayfasi,
   PremiumKuponYorumSayfasi,
+  PremiumKuponGorselSayfasi,
   PremiumYorumDefteri,
   PremiumKocYorumu,
   PremiumKarsilastirmaYorumu,
@@ -1116,6 +1117,16 @@ export async function apiPremiumKuponYorumlari(sayfa: number, boyut = 50): Promi
 export async function apiPremiumKuponYorumuSil(id: number, reason: string): Promise<void> {
   const res = await fetch(`/api/teleskor/premium/kupon-yorumlari/${id}`, jsonInit("DELETE", { reason }));
   await parse<unknown>(res);
+}
+
+/**
+ * V124: kupon fotoğrafı okumaları, en yeni önce, sayfa sayfa (salt okuma; görsel YOK — saklanmıyor). `boyut` en çok
+ * 100. Eski api-1'de uç yok (404).
+ */
+export async function apiPremiumKuponGorselleri(sayfa: number, boyut = 50): Promise<PremiumKuponGorselSayfasi> {
+  const p = new URLSearchParams({ sayfa: String(sayfa), boyut: String(boyut) });
+  const res = await fetch(`/api/teleskor/premium/kupon-gorselleri?${p}`, { cache: "no-store" });
+  return parse<PremiumKuponGorselSayfasi>(res);
 }
 
 /** V104: tahmin koçu yorumları (en yeni önce, sayfalı). */

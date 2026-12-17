@@ -74,7 +74,8 @@ import { Kutu, MetinKutusu, bugunTR, dolar, hataMetni, kutuSinifi, sayi, tarih }
  * Rehberler (liste, ayrıntı, gizle, yeniden üret, sonuç, V99 devre / maç sonu
  * yorumu) · Takım dosyaları (V100 istihbarat: bulgular, kaynaklar, kodla
  * atılanlar, bulgu gizleme, elle hazırlatma) · Sorular (V99 "Bu maça sor") ·
- * Kupon yorumları (V102 "Kuponumu yorumla": ayaklar, toplam, yorum, silme) ·
+ * Kupon yorumları (V102 "Kuponumu yorumla": ayaklar, toplam, yorum, silme; V124 altta kupon fotoğrafı okumaları:
+ * ayarlar, okunan / hazır ayak, durum sayıları, maliyet, hata — görsel yok) ·
  * Koç yorumları (V104) ve Karşılaştırma yorumları (V106): ortak defter, silme ·
  * Canlı özetler (V115 "Ne kaçırdım?" yapay zekâ özeti: aynı defter, maçla süzme, silme) ·
  * Maç analizleri (V115 maç sonu analizi: sayaçlar, süzgeç, ayrıntı, gizle / göster, yeniden ya da maç kimliğiyle üret) ·
@@ -426,6 +427,8 @@ export default function TeleskorPremiumClient() {
               "sekmesinde de (modeli maç analiziyle ortak)."}
             {" Lejyoner bülteni her Pazartesi geçen hafta için bir kez hazırlanır; millî takım, oyuncu sayısı ve radar " +
               "günü ayarları ile elle liste (Ekle / Çıkar) Lejyoner bülteni sekmesinde de (modeli maç analiziyle ortak)."}
+            {" Kupon fotoğrafı okuma (aç / kapa, günlük hak, toplam tavan, model) \"Kuponumu yorumla\" açıkken çalışır; " +
+              "ayarları ve okumaların defteri Kupon yorumları sekmesinde de."}
           </div>
           <TeleskorAyarlarClient grup="Premium" />
         </div>
@@ -510,8 +513,8 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
   const transferKirilimi = o.gunluk.some((g) => g.maliyetTransfer != null);
   // V119: maç günü brifingi ve Pazartesi bülteni maliyeti (eski sunucuda alan yok, sütun çizilmez).
   const brifingKirilimi = o.gunluk.some((g) => g.maliyetBrifing != null || g.maliyetBulten != null);
-  // Kutu sayısı (sürüme göre 6-18): tek kutuluk sıra kalmasın (9 ve 15 üçerli, 10, 13, 14, 17 ve 18 beşerli, 11, 12,
-  // 16 dörtlü).
+  // Kutu sayısı (sürüme göre 6-19): tek kutuluk sıra kalmasın (9 ve 15 üçerli, 10, 13, 14, 17, 18 ve 19 beşerli, 11,
+  // 12, 16 dörtlü).
   const kutuSayisi =
     6 +
     [
@@ -519,6 +522,7 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
       s.bugunYorum,
       s.bugunDosya,
       s.bugunKupon,
+      s.bugunKuponGorsel,
       s.bugunTadim,
       s.bugunCanliOzet,
       s.bugunMacAnalizi,
@@ -588,6 +592,13 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
         )}
         {s.bugunKupon != null && (
           <Kutu baslik="Bugün kupon yorumu" deger={sayi(s.bugunKupon)} ipucu={'yazılan "Kuponumu yorumla" yorumu (Türkiye günü)'} />
+        )}
+        {s.bugunKuponGorsel != null && (
+          <Kutu
+            baslik="Bugün fotoğraf okuma"
+            deger={sayi(s.bugunKuponGorsel)}
+            ipucu="okunan kupon fotoğrafı: görselde kupon bulunmayan dâhil, hata hariç (Türkiye günü)"
+          />
         )}
         {s.bugunTadim != null && (
           <Kutu
@@ -763,6 +774,9 @@ function OzetSekmesi({ gec }: { gec: (s: Sekme) => void }) {
             {brifingKirilimi ? " · maç günü brifingi · Pazartesi bülteni" : ""}.
             {s.bugunOyuncuRaporu != null
               ? " Oyuncu scout raporunun maliyeti günün toplamında; ayrı sütunu yok (Ölçüm'de \"Scout raporu\" kutusu)."
+              : ""}
+            {s.bugunKuponGorsel != null
+              ? " Kupon fotoğrafı okumasının maliyeti de günün toplamında; ayrı sütunu yok (Ölçüm'de \"Kupon fotoğrafı\" kutusu)."
               : ""}
           </div>
         )}
