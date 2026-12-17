@@ -5,7 +5,7 @@ import { teleskorAdmin, teleskorResponse } from "@/lib/teleskor-guard";
 
 /**
  * TELE SKOR PREMIUM yönetimi — api-1 `/api/v1/admin/premium/*` düz geçiş (V97, V99, V100, V101, katman 4, V102,
- * V104-V107, V109, V113, V115, V118, V119, V120, V121).
+ * V104-V107, V109, V113, V115, V118, V119, V120, V121, V123).
  *
  * Kural api-1'de (gerekçe, süre, denetim kaydı); burası yalnız yöneticiyi
  * doğrular ve İZİNLİ yöntem + yol çiftlerini geçirir. Listede olmayan her
@@ -65,6 +65,8 @@ const IZINLI: { yontem: string; kalip: RegExp }[] = [
   { yontem: "GET", kalip: /^satin-almalar\/bildirimler$/ },
   { yontem: "POST", kalip: new RegExp(`^satin-almalar/${KIMLIK}/yenile$`) },
   { yontem: "POST", kalip: /^satin-almalar\/apple-test$/ },
+  // V123: "ücretsiz deneme bitiyor" bildirimini şimdi gönder (gerekçe gövdede; abonelik başına bir kez).
+  { yontem: "POST", kalip: new RegExp(`^satin-almalar/${KIMLIK}/deneme-hatirlatmasi$`) },
   // V115: "Ne kaçırdım?" canlı özetleri (liste, gerekçeli silme) ve maç sonu analizleri (liste, ayrıntı,
   // elle / yeniden üretim, gizle / yayına al).
   { yontem: "GET", kalip: /^canli-ozetler$/ },

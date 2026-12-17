@@ -7,6 +7,7 @@ import type {
   PremiumOdemeBildirimi,
   PremiumSatinAlmaSayfasi,
   PremiumSatinAlmaYenileSonucu,
+  PremiumDenemeHatirlatmasiSonucu,
   PremiumOzet,
   PremiumUye,
   PremiumUyelikIstegi,
@@ -2560,6 +2561,19 @@ export async function apiPremiumOdemeBildirimleri(adet = 100): Promise<PremiumOd
 export async function apiPremiumSatinAlmaYenile(id: number, reason: string): Promise<PremiumSatinAlmaYenileSonucu> {
   const res = await fetch(`/api/teleskor/premium/satin-almalar/${id}/yenile`, jsonInit("POST", { reason }));
   return parse<PremiumSatinAlmaYenileSonucu>(res);
+}
+
+/**
+ * V123: "ücretsiz deneme bitiyor" bildirimini ŞİMDİ gönder (gerekçe en az 3, denetime `PREMIUM_ODEME_YONETILDI`).
+ * Pencereye ve saate bakılmaz; abonelik başına yine bir kez. 409'un Türkçe sebebi (zaten gönderildi, denemede değil,
+ * uygulama tanımıyor, kullanıcı kapatmış, şu an gidemez) `ApiError.message`'ta olduğu gibi.
+ */
+export async function apiPremiumDenemeHatirlatmasi(id: number, reason: string): Promise<PremiumDenemeHatirlatmasiSonucu> {
+  const res = await fetch(
+    `/api/teleskor/premium/satin-almalar/${id}/deneme-hatirlatmasi`,
+    jsonInit("POST", { reason }),
+  );
+  return parse<PremiumDenemeHatirlatmasiSonucu>(res);
 }
 
 /** V113: Apple'dan bu sunucunun bildirim adresine TEST bildirimi iste. */

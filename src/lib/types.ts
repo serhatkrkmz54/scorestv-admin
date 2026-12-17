@@ -2703,7 +2703,16 @@ export interface PremiumKarsilastirmaYorumu extends PremiumYorumOrtak {
   bAd?: string | null;
 }
 
-export type PremiumBildirimTuru = "REHBER" | "KADRO" | "OLASILIK" | "MAC_ANALIZI" | "TRANSFER" | "BULTEN" | "LEJYONER";
+/** V123: "DENEME" = ücretsiz deneme bitiyor (maçı ve takımı yok, `hedef: "premium"`); eski sunucuda yok. */
+export type PremiumBildirimTuru =
+  | "REHBER"
+  | "KADRO"
+  | "OLASILIK"
+  | "MAC_ANALIZI"
+  | "TRANSFER"
+  | "BULTEN"
+  | "LEJYONER"
+  | "DENEME";
 
 /** V105: favori takım bildirimleri defteri. */
 export interface PremiumBildirimDefteri {
@@ -2728,6 +2737,8 @@ export interface PremiumBildirimDefteri {
     bulten?: number;
     /** V121: "Lejyoner bülteni hazır" bildirimini tanıyan ve açık tutan hesap (eski sunucuda yok). */
     lejyoner?: number;
+    /** V123: "Ücretsiz deneme bitiyor" bildirimini tanıyan (1.0.138+) ve açık tutan hesap (eski sunucuda yok). */
+    deneme?: number;
   };
   /** V115 öncesi sunucuda MAC_ANALIZI anahtarı yok. */
   son24Saat: Partial<Record<PremiumBildirimTuru, number>>;
@@ -2747,7 +2758,7 @@ export interface PremiumBildirimDefteri {
     /**
      * V118: TRANSFER satırında "trr:<rapor kimliği>"; V119: BULTEN satırında "blt:<hafta>" (haftanın Pazartesisi,
      * YYYY-AA-GG; `takimId` favori sırasıyla ilk hazır bültenin takımı); V121: LEJYONER satırında "lj:<hafta>" (`takimId`
-     * millî takım). Üçünde de maç yok (`macId` 0).
+     * millî takım). Üçünde de maç yok (`macId` 0). V123: DENEME satırında "premium" (Premium merkezi; `macId` ve `takimId` 0).
      */
     hedef?: string | null;
   }[];
@@ -3225,6 +3236,11 @@ export interface PremiumSatinAlma {
   guncellendi: string;
   sonKontrol: string;
   sonIslem?: string | null;
+  /**
+   * V123: bu abonelik için "ücretsiz deneme bitiyor" bildiriminin gittiği an (ISO). Yalnız gittiyse var; eski sunucuda
+   * hiç yok.
+   */
+  denemeHatirlatmasi?: string | null;
 }
 
 export interface PremiumSatinAlmaSayaclari {
@@ -3274,6 +3290,13 @@ export interface PremiumSatinAlmaYenileSonucu {
   durum: PremiumAbonelikDurumu;
   erisimBitis?: string | null;
   otomatikYenileme: boolean;
+}
+
+/** V123: "ücretsiz deneme bitiyor" bildirimini panelden şimdi gönder — 200'de giden başlık ve metin. */
+export interface PremiumDenemeHatirlatmasiSonucu {
+  gonderildi: boolean;
+  baslik: string;
+  metin: string;
 }
 
 // ---- "Ne kaçırdım?" canlı özeti ve maç sonu analizi (V115) ----

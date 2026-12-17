@@ -20,7 +20,10 @@ import { Kutu, gunYaz, kutuSinifi, okumaHatasi, sayi, tarih } from "./ortak";
  * <hafta>" Brifing ve bülten sekmesini bültenlere ve o haftaya süzerek açar (`takimId` favori sırasıyla ilk hazır
  * bültenin takımı). V121: "Lejyoner bülteni hazır" (LEJYONER) — kullanıcı başına haftada bir, maçı yok, `takimId` millî
  * takım, `hedef: "lj:<hafta>"`; "Lejyoner · <hafta>" Lejyoner bülteni sekmesini o haftanın ayrıntısıyla açar (hedefi
- * olmayan eski satırda bağlantı yok).
+ * olmayan eski satırda bağlantı yok). V123: "Ücretsiz deneme bitiyor" (DENEME) — mağaza aboneliğinin ücretsiz denemesi
+ * bitmeden abonelik başına bir kez, maçı ve takımı yok (`macId`/`takimId` 0), `hedef: "premium"` (Premium merkezi, düz
+ * yazı); "Favori takım bildirimleri" ana şalterine bağlı değil, ayarları ve elle gönderim Satın almalar sekmesinde. Eski
+ * api-1'de tür, sayaç ve süzgeç düğmesi yok.
  */
 const BOYUT = 50;
 
@@ -32,9 +35,24 @@ const TUR_ADI: Record<PremiumBildirimTuru, string> = {
   TRANSFER: "Transfer raporu hazır",
   BULTEN: "Pazartesi bülteni hazır",
   LEJYONER: "Lejyoner bülteni hazır",
+  DENEME: "Ücretsiz deneme bitiyor",
 };
 
-const TURLER: PremiumBildirimTuru[] = ["REHBER", "KADRO", "OLASILIK", "MAC_ANALIZI", "TRANSFER", "BULTEN", "LEJYONER"];
+const TURLER: PremiumBildirimTuru[] = [
+  "REHBER",
+  "KADRO",
+  "OLASILIK",
+  "MAC_ANALIZI",
+  "TRANSFER",
+  "BULTEN",
+  "LEJYONER",
+  "DENEME",
+];
+
+/** Satırın `hedef`'i bağlantısız bir yer olduğunda okunur adı (V123 DENEME: "premium" = Premium merkezi). */
+const HEDEF_ADI: Record<string, string> = {
+  premium: "Premium merkezi",
+};
 
 const AYARLAR = [
   "premium_bildirim_acik",
@@ -113,13 +131,17 @@ export default function BildirimlerSekmesi({
   const transferKayitli = d?.kayitli.transferRaporu;
   const bultenKayitli = d?.kayitli.bulten;
   const lejyonerKayitli = d?.kayitli.lejyoner;
+  const denemeKayitli = d?.kayitli.deneme;
   const kutuSayisi =
     1 +
     turler.length +
     (macAnaliziKayitli != null ? 1 : 0) +
     (transferKayitli != null ? 1 : 0) +
     (bultenKayitli != null ? 1 : 0) +
-    (lejyonerKayitli != null ? 1 : 0);
+    (lejyonerKayitli != null ? 1 : 0) +
+    (denemeKayitli != null ? 1 : 0);
+  // V123: ücretsiz deneme bildirimi favori takım ana şalterine bağlı değil (sunucu türü sayıyorsa).
+  const denemeVar = turler.includes("DENEME");
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -168,10 +190,22 @@ export default function BildirimlerSekmesi({
               ipucu="Lejyoner bülteni bildirimini tanıdığını bildiren uygulamada açık tutan hesap"
             />
           )}
+          {denemeKayitli != null && (
+            <Kutu
+              baslik="Deneme bildirimi açık"
+              deger={sayi(denemeKayitli)}
+              ipucu="1.0.138 ve sonrası uygulamada ücretsiz deneme bildirimini tanıyan ve açık tutan hesap"
+            />
+          )}
         </div>
       )}
       {d && !d.durum.acik && (
-        <div className="alert alert-warning">Özellik panelde kapalı: bildirim gönderilmiyor.</div>
+        <div className="alert alert-warning">
+          {denemeVar
+            ? "Favori takım bildirimleri panelde kapalı: bu bildirimler gönderilmiyor. Ücretsiz deneme bildirimi bu " +
+              "şaltere bağlı değil (ayarı Satın almalar sekmesinde)."
+            : "Özellik panelde kapalı: bildirim gönderilmiyor."}
+        </div>
       )}
 
       <div className="card card-pad" style={{ opacity: bayat ? 0.55 : 1, transition: "opacity 0.15s" }}>
@@ -211,7 +245,7 @@ export default function BildirimlerSekmesi({
                   <th>Tür</th>
                   <th>Üye</th>
                   <th>Bildirim</th>
-                  <th>Maç / rapor / bülten</th>
+                  <th>Hedef</th>
                 </tr>
               </thead>
               <tbody>
@@ -259,7 +293,13 @@ export default function BildirimlerSekmesi({
                             `Bülten · ${gunYaz(hafta)}`
                           )
                         ) : rapor == null ? (
-                          b.macId ? `#${b.macId}` : "—"
+                          b.macId ? (
+                            `#${b.macId}`
+                          ) : b.hedef && HEDEF_ADI[b.hedef] ? (
+                            <span style={{ whiteSpace: "nowrap" }}>{HEDEF_ADI[b.hedef]}</span>
+                          ) : (
+                            "—"
+                          )
                         ) : transferRaporuAc ? (
                           <button
                             className="btn btn-ghost btn-sm"

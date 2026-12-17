@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import {
+  ApiError,
   apiPremiumAppleTest,
+  apiPremiumDenemeHatirlatmasi,
   apiPremiumOdemeBildirimleri,
   apiPremiumSatinAlmaYenile,
   apiPremiumSatinAlmalar,
@@ -28,6 +30,12 @@ import { Kutu, okumaHatasi, sayi, tarih } from "./ortak";
  * <p>V114: ödeme ayarlarının altında "Kancalar ve ücretsiz hak" kartı (ücretsiz
  * ekranlardaki kilitli Premium yüzeyleri ve haftalık ücretsiz hak — iç ad tadım; ikisi de
  * yalnız satın alma o kullanıcıya açıkken görünür).
+ *
+ * <p>V123: "Ücretsiz deneme bitiyor" bildirimi — kartında iki ayarı (aç/kapa, kaç saat önce), satırda bildirimin
+ * gittiği an ("Hatırlatma gitti: …", Türkiye saati) ve hatırlatması gitmemiş DENEME satırında "Hatırlatmayı şimdi
+ * gönder" (gerekçe zorunlu; pencereye ve saate bakılmaz, abonelik başına yine bir kez; 200'de giden başlık ve metin,
+ * 409/404'te sunucunun Türkçe sebebi pencerede). Düğme yalnız sunucu V123'ü tanıyorsa (kataloğunda ayar var ya da bir
+ * satırda hatırlatma anı var): eski api-1'de uç yok, hiçbir şey çizilmez.
  */
 const ODEME_AYARLARI = ["premium_satin_alma", "premium_satin_alma_test", "premium_urun_aylik", "premium_urun_yillik"];
 
@@ -39,6 +47,12 @@ const ODEME_AYARLARI = ["premium_satin_alma", "premium_satin_alma_test", "premiu
  * satırların aynısı (aynı gerekçe ve denetim akışı).
  */
 const KANCA_AYARLARI = ["premium_kanca_acik", "premium_tadim_acik", "premium_tadim_haftalik"];
+
+/**
+ * V123: "Ücretsiz deneme bitiyor" bildirimi (aç/kapa, kaç saat önce). Ayarlar sekmesindeki satırların aynısı; kataloğda
+ * ilk anahtar varsa sunucu elle gönderim ucunu da tanıyor demek.
+ */
+const DENEME_AYARLARI = ["premium_deneme_hatirlatma", "premium_deneme_hatirlatma_saat"];
 
 const BOYUT = 50;
 
@@ -90,6 +104,10 @@ export default function SatinAlmalarSekmesi() {
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [yenile, setYenile] = useState<PremiumSatinAlma | null>(null);
   const [test, setTest] = useState<"PRODUCTION" | "SANDBOX" | null>(null);
+  // V123: ayar kataloğunda deneme bildirimi var mı (yoksa eski api-1: elle gönderim düğmesi çizilmez).
+  const [denemeAyari, setDenemeAyari] = useState(false);
+  const [hatirlat, setHatirlat] = useState<PremiumSatinAlma | null>(null);
+  const [giden, setGiden] = useState<{ k: PremiumSatinAlma; baslik: string; metin: string } | null>(null);
 
   const anahtar = `${durum}|${platform}|${q}|${sayfa}|${surum}`;
 
@@ -138,6 +156,20 @@ export default function SatinAlmalarSekmesi() {
     setSurum((x) => x + 1);
   }
 
+  async function hatirlatmaOnayla(k: PremiumSatinAlma, gerekce: string) {
+    try {
+      const r = await apiPremiumDenemeHatirlatmasi(k.id, gerekce);
+      setHatirlat(null);
+      setGiden({ k, baslik: r.baslik, metin: r.metin });
+    } catch (e) {
+      // 409 / 404: liste bayat olabilir (zaten gitmiş, deneme bitmiş, abonelik yok) — arkada tazelenir, sebep
+      // pencerede kalır (TeleskorOnayModal hatayı kendi içinde gösterir).
+      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) setSurum((x) => x + 1);
+      throw e;
+    }
+    setSurum((x) => x + 1);
+  }
+
   async function testOnayla(ortam: "PRODUCTION" | "SANDBOX", gerekce: string) {
     await apiPremiumAppleTest(ortam === "SANDBOX", gerekce);
     setTest(null);
@@ -153,14 +185,32 @@ export default function SatinAlmalarSekmesi() {
   const y = s?.yapilandirma;
   const bayat = !!veri && veri.anahtar !== anahtar;
   const toplamSayfa = s ? Math.max(1, Math.ceil(s.toplam / BOYUT)) : 1;
+  // V123 ucunu sunucu tanıyor mu: kataloğunda ayar ya da listede hatırlatma anı.
+  const hatirlatmaUcu = denemeAyari || !!s?.satirlar.some((k) => k.denemeHatirlatmasi);
+  const isleBasla = () => {
+    setBilgi(null);
+    setGiden(null);
+  };
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <TeleskorAyarlarClient anahtarlar={ODEME_AYARLARI} baslik="Mağaza ödemesi" />
       <TeleskorAyarlarClient anahtarlar={KANCA_AYARLARI} baslik="Kancalar ve ücretsiz hak" />
+      <TeleskorAyarlarClient
+        anahtarlar={DENEME_AYARLARI}
+        baslik="Ücretsiz deneme bitiyor bildirimi"
+        onDegisim={(l) => setDenemeAyari(l.some((a) => a.anahtar === DENEME_AYARLARI[0]))}
+      />
 
       {hata && <div className="alert alert-error">{hata}</div>}
       {bilgi && <div className="alert alert-success">{bilgi}</div>}
+      {giden && (
+        <div className="alert alert-success" data-deneme-giden={giden.k.id} style={{ display: "grid", gap: 4 }}>
+          <div>{`#${giden.k.id} (@${giden.k.kullaniciAdi}) için "Ücretsiz deneme bitiyor" bildirimi gönderildi:`}</div>
+          <b style={{ overflowWrap: "anywhere" }}>{giden.baslik}</b>
+          <div style={{ overflowWrap: "anywhere" }}>{giden.metin}</div>
+        </div>
+      )}
 
       {y && (
         <div className="card card-pad" data-yapilandirma>
@@ -204,7 +254,7 @@ export default function SatinAlmalarSekmesi() {
                 className="btn btn-ghost btn-sm"
                 disabled={!y.apple.hazir}
                 onClick={() => {
-                  setBilgi(null);
+                  isleBasla();
                   setTest("SANDBOX");
                 }}
               >
@@ -214,7 +264,7 @@ export default function SatinAlmalarSekmesi() {
                 className="btn btn-ghost btn-sm"
                 disabled={!y.apple.hazir}
                 onClick={() => {
-                  setBilgi(null);
+                  isleBasla();
                   setTest("PRODUCTION");
                 }}
               >
@@ -338,19 +388,44 @@ export default function SatinAlmalarSekmesi() {
                         {rozet(DURUM, k.durum)}
                         {!k.otomatikYenileme && <span className="badge badge-draft">Yenileme kapalı</span>}
                       </div>
+                      {k.denemeHatirlatmasi && (
+                        <div
+                          className="cell-sub"
+                          data-deneme-hatirlatmasi
+                          title="Ücretsiz deneme bitiyor bildiriminin gittiği an (Türkiye saati)"
+                          style={{ whiteSpace: "nowrap" }}
+                        >
+                          Hatırlatma gitti: {tarih(k.denemeHatirlatmasi)}
+                        </div>
+                      )}
                     </td>
                     <td>{k.erisimBitis ? tarih(k.erisimBitis) : <span className="muted">—</span>}</td>
                     <td className="muted">{tarih(k.sonKontrol)}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => {
-                          setBilgi(null);
-                          setYenile(k);
-                        }}
-                      >
-                        Mağazaya yeniden sor
-                      </button>
+                      <div style={{ display: "inline-flex", flexDirection: "column", gap: 6, alignItems: "stretch" }}>
+                        <button
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => {
+                            isleBasla();
+                            setYenile(k);
+                          }}
+                        >
+                          Mağazaya yeniden sor
+                        </button>
+                        {hatirlatmaUcu && k.durum === "DENEME" && !k.denemeHatirlatmasi && (
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            data-deneme-gonder={k.id}
+                            title="Ücretsiz deneme bitiyor bildirimini şimdi gönder"
+                            onClick={() => {
+                              isleBasla();
+                              setHatirlat(k);
+                            }}
+                          >
+                            Hatırlatmayı şimdi gönder
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -445,6 +520,24 @@ export default function SatinAlmalarSekmesi() {
           onayMetni="Sor"
           onKapat={() => setYenile(null)}
           onOnayla={(g) => yenileOnayla(yenile, g)}
+        />
+      )}
+      {hatirlat && (
+        <TeleskorOnayModal
+          baslik="Hatırlatmayı şimdi gönder"
+          uyari={`#${hatirlat.id} (@${hatirlat.kullaniciAdi}, ${urunAdi(hatirlat.urun)} · ${
+            PLATFORM[hatirlat.platform] ?? hatirlat.platform
+          }${hatirlat.erisimBitis ? `, deneme bitişi ${tarih(hatirlat.erisimBitis)}` : ""}): "Ücretsiz deneme bitiyor" ` +
+            "bildirimi şimdi gönderilir; saate ve gönderim penceresine bakılmaz. Abonelik başına bir kez gider: " +
+            "abonelik önce mağazaya yeniden sorulur, kullanıcının uygulaması (1.0.138 ve sonrası), bildirim tercihi ve " +
+            "cihazı yine denetlenir. Denetim kaydına gerekçe yazılır."}
+          alanEtiketi="Gerekçe (zorunlu)"
+          alanIpucu="Örn. Test kipinde sandbox denemesi"
+          azamiUzunluk={300}
+          enAzUzunluk={3}
+          onayMetni="Gönder"
+          onKapat={() => setHatirlat(null)}
+          onOnayla={(g) => hatirlatmaOnayla(hatirlat, g)}
         />
       )}
       {test && (
