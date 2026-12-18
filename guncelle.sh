@@ -14,6 +14,10 @@
 # konteyner açılıp silinir; o silme çöp toplamayı bekler. Gerekçenin tamamı ve
 # takılırsa ne yapılacağı teleskor-backend: guncelle.sh, docs/SUNUCU-KURULUM.md
 # ("Dağıtım takılırsa"). Üç depoda aynı kalıp (değişirse üçü birlikte).
+#
+# ESKİ KONTEYNERİN KAYDI SAKLANIR (18 Aralık 2026): `up -d`'den hemen önce
+# kaydı /var/log/teleskor/<proje>/<servis>-<UTC damga>.log.gz olarak yazılır,
+# 14 gün / en yeni 30 dosya tutulur; gerekçe teleskor-backend guncelle.sh.
 # =====================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -47,10 +51,34 @@ cop_bekle() {
   echo "Çöp toplama bitti: $(( $(date +%s) - bas )) sn."
 }
 
+KAYIT_KLASORU=${KAYIT_KLASORU:-/var/log/teleskor}
+KAYIT_GUN=14
+KAYIT_ADET=30
+
+# Çalışan (eski) konteynerlerin kaydını sıkıştırıp saklar; hata verirse 1 döner.
+kayit_sakla() {
+  local klasor="$KAYIT_KLASORU/$PROJE" damga id servis hedef
+  { mkdir -p "$klasor" && chmod 750 "$KAYIT_KLASORU" "$klasor"; } || return 1
+  damga=$(date -u +%Y%m%dT%H%M%SZ)
+  for id in $(docker compose -f "$DOSYA" ps -a -q); do
+    servis=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$id") || return 1
+    hedef="$klasor/${servis:-konteyner}-$damga.log.gz"
+    if ! docker logs --timestamps "$id" 2>&1 | gzip > "$hedef.yarim"; then
+      rm -f "$hedef.yarim"
+      return 1
+    fi
+    mv "$hedef.yarim" "$hedef" || return 1
+    echo "Eski kayıt saklandı: $hedef ($(du -h "$hedef" | cut -f1))"
+  done
+  find "$klasor" -maxdepth 1 -name '*.log.gz' -mtime +"$KAYIT_GUN" -delete
+  ls -1t "$klasor"/*.log.gz 2>/dev/null | tail -n +$((KAYIT_ADET + 1)) | xargs -r rm -f
+}
+
 git pull --ff-only
 takili_var_mi
 docker compose -f "$DOSYA" build
 cop_bekle
+kayit_sakla || echo "UYARI: eski konteynerin kaydı saklanamadı; dağıtım sürüyor."
 bas=$(date +%s)
 docker compose -f "$DOSYA" up -d
 echo "Yenileme: $(( $(date +%s) - bas )) sn."
