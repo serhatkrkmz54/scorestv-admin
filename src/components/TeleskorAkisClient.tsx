@@ -115,7 +115,7 @@ export default function TeleskorAkisClient() {
       tehlikeli: true,
       onayMetni: "Gönderiyi sil",
       calistir: async () => {
-        await apiTeleskorGonderiSil(ilk.gonderi_id);
+        await apiTeleskorGonderiSil(ilk.gonderi_id!);
         await yenile();
       },
     });
@@ -157,7 +157,7 @@ export default function TeleskorAkisClient() {
       onayMetni: isaretle ? "Hassas işaretle" : "İşareti kaldır",
       gerekceli: true,
       calistir: async (gerekce) => {
-        await apiTeleskorGonderiHassas(ilk.gonderi_id, isaretle, gerekce);
+        await apiTeleskorGonderiHassas(ilk.gonderi_id!, isaretle, gerekce);
         await yenile();
       },
     });
@@ -273,6 +273,9 @@ function SikayetKarti({
   const yorumHedefi = ilk.yorum_id != null;
   const gonderiSilinmis = ilk.gonderi_silindi != null;
   const yorumSilinmis = ilk.yorum_silindi != null;
+  // HABERİN YORUMU (sunucu V126): bağlam gönderi değil haber; haberin
+  // kendisi şikâyet edilemiyor, o yüzden yalnız yorum silinebiliyor.
+  const haberYorumu = ilk.haber_id != null;
 
   return (
     <div
@@ -308,7 +311,7 @@ function SikayetKarti({
                 className="muted"
                 style={{ fontWeight: 400, marginLeft: 8 }}
               >
-                serbest gönderi
+                {haberYorumu ? "haber yorumu" : "serbest gönderi"}
               </span>
             )}
             {grup.length > 1 && (
@@ -320,8 +323,21 @@ function SikayetKarti({
         </div>
       </div>
 
+      {haberYorumu && (
+        <div className="muted" style={{ marginTop: 10, fontSize: 13 }}>
+          Haber:{" "}
+          <a
+            href={`https://www.teleskor.com.tr/haber/${ilk.haber_slug ?? ""}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {ilk.haber_baslik ?? `#${ilk.haber_id}`}
+          </a>
+        </div>
+      )}
+
       {/* GÖNDERİ — yorum şikayetinde de gösteriliyor (bağlam). */}
-      <Icerik
+      {!haberYorumu && <Icerik
         etiket={
           yorumHedefi
             ? `Alıntılanan gönderi · ${ilk.gonderi_yazari ?? "?"}`
@@ -348,7 +364,7 @@ function SikayetKarti({
             </div>
           )
         }
-      />
+      />}
 
       {yorumHedefi && (
         <Icerik

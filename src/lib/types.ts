@@ -503,9 +503,14 @@ export interface TeleskorAkisSikayeti {
   created_at: string;
   sikayet_eden: number;
 
-  gonderi_id: number;
+  /** Haberin yorumunda (sunucu V126) gönderi yok, `haber_id` dolu. */
+  gonderi_id: number | null;
   /** null = hedef gönderinin kendisi */
   yorum_id: number | null;
+  /** Yorumun altında durduğu haber (sunucu V126); eski sunucuda alan yok. */
+  haber_id?: number | null;
+  haber_baslik?: string | null;
+  haber_slug?: string | null;
 
   /**
    * Gönderinin maçı — DÜZ GÖNDERİDE null (sunucu V41).
