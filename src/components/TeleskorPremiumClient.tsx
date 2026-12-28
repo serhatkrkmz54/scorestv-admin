@@ -454,7 +454,7 @@ function KarneSutunu({ baslik, d }: { baslik: string; d?: PremiumKarneDonemi }) 
     ["Alternatif", d?.alternatif],
     ["Uzak dur uyarısı", d?.uzakDur],
     ["Tam skor (ilk tahmin)", d?.skorTahmini],
-    ["Değerli seçenekler", d?.degerli],
+    ["Piyasadan 5+ puan yüksek görülenler", d?.degerli],
   ];
   return (
     <div>

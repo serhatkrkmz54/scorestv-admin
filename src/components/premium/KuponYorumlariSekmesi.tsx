@@ -13,7 +13,7 @@ import KuponGorselleriBolumu from "./KuponGorselleriBolumu";
  *
  * <p>En yeni önce, sayfa sayfa. Satırda yorumun durumu, kim istedi, kaç ayak,
  * kuponun tutma olasılığı ve durumu, maliyet; "Ayrıntı" ayakları (olasılık,
- * piyasa, değer etiketi, oran, sonuç), toplamı, en zayıf ayağı, aynı maç bağını
+ * piyasa, fark, oran, sonuç), toplamı, en zayıf ayağı, aynı maç bağını
  * ve yapay zekânın yorumunu açar. Sayılar yorumun İSTENDİĞİ ANDA kodla
  * hesaplanıp saklanan hesap (sonradan değişen skor burada güncellenmez).
  * "Sil" yorumu kuponuyla siler (gerekçe ister, denetime
@@ -66,12 +66,6 @@ const AYAK_DURUMU: Record<string, Rozet> = {
 const SONUC: Record<string, Rozet> = {
   TUTTU: { sinif: "badge badge-published", ad: "Tuttu" },
   TUTMADI: { sinif: "badge badge-flag", ad: "Tutmadı" },
-};
-
-const DEGER: Record<string, Rozet> = {
-  DEGERLI: { sinif: "badge badge-published", ad: "Değerli" },
-  SINIRDA: { sinif: "badge badge-scheduled", ad: "Sınırda" },
-  KARSILAMIYOR: { sinif: "badge badge-flag", ad: "Karşılamıyor" },
 };
 
 function rozet(tablo: Record<string, Rozet>, kod: string | null | undefined) {
@@ -390,7 +384,7 @@ function KuponAyrintisi({ k }: { k: PremiumKuponYorumu }) {
                 <th>Durum</th>
                 <th className="sayi">Olasılık</th>
                 <th className="sayi">Piyasa</th>
-                <th>Değer</th>
+                <th className="sayi">Fark</th>
                 <th className="sayi">Oran</th>
                 <th>Sonuç</th>
               </tr>
@@ -529,10 +523,7 @@ function AyakSatiri({ a, enZayif }: { a: PremiumKuponAyagi; enZayif: boolean }) 
         <b>{yuzdeYaz(a.olasilik)}</b>
       </td>
       <td className="sayi">{yuzdeYaz(a.piyasa)}</td>
-      <td>
-        {a.deger ? rozet(DEGER, a.deger) : <span className="muted">—</span>}
-        {sayiMi(a.fark) && <div className="cell-sub">{farkYaz(a.fark)}</div>}
-      </td>
+      <td className="sayi">{sayiMi(a.fark) ? farkYaz(a.fark) : <span className="muted">—</span>}</td>
       <td className="sayi">
         {oranYaz(a.oran)}
         {a.oranKaynagi && (
