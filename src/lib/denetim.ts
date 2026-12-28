@@ -120,6 +120,7 @@ export const OLAY_TR: Record<string, string> = {
   ORANLAR_TAZELENDI: "Oranlar elle tazelendi",
   SITE_HARITASI_DEGISTI: "Site haritası ayarı değişti",
   WIDGET_SITESI_DEGISTI: "Widget sitesi değişti",
+  VIDEO_KANALI_DEGISTI: "Video kanalı ya da video değişti",
   SAYFA_META_DEGISTI: "Sayfa başlığı/açıklaması değişti",
   KDD_HAVUZ_DEGISTI: "Kim Daha Değerli? havuzu değişti",
   PREMIUM_UYELIK_VERILDI: "Premium üyelik verildi / süresi değişti",

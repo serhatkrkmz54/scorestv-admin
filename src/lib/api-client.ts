@@ -138,6 +138,11 @@ import type {
   TeleskorOzetUretim,
   OneCikanLigAramaSatiri,
   OneCikanLigIstegi,
+  VideoKanali,
+  VideoKanalSayfasi,
+  VideoSatiri,
+  VideoSayfasi,
+  VideoSuzgeci,
   WidgetSitesi,
   WidgetSitesiSatiri,
   WidgetSitesiIstegi,
@@ -2379,6 +2384,66 @@ export async function apiTvEkle(istek: {
 export async function apiTvKaldir(id: number): Promise<TvDuzeltme> {
   const res = await fetch(`/api/teleskor/tv/${id}`, { method: "DELETE" });
   return parse<TvDuzeltme>(res);
+}
+
+// ---- Teleskor: video kanalları (V131) ----
+
+export async function apiVideoKanallari(): Promise<VideoKanalSayfasi> {
+  const res = await fetch("/api/teleskor/videolar/kanallar", { cache: "no-store" });
+  return parse<VideoKanalSayfasi>(res);
+}
+
+export async function apiVideoKanaliEkle(istek: {
+  adres: string;
+  takimId?: number;
+  takimAdi?: string;
+}): Promise<VideoKanali> {
+  const res = await fetch("/api/teleskor/videolar/kanallar", jsonInit("POST", istek));
+  return parse<VideoKanali>(res);
+}
+
+export async function apiVideoKanaliGuncelle(
+  id: number,
+  istek: { acik: boolean; takimId?: number | null; takimAdi?: string | null },
+): Promise<VideoKanali> {
+  const res = await fetch(`/api/teleskor/videolar/kanallar/${id}`, jsonInit("PUT", istek));
+  return parse<VideoKanali>(res);
+}
+
+export async function apiVideoKanaliSirala(idler: number[]): Promise<VideoKanali[]> {
+  const res = await fetch("/api/teleskor/videolar/kanallar/sira", jsonInit("PUT", { idler }));
+  return parse<VideoKanali[]>(res);
+}
+
+export async function apiVideoKanaliSil(id: number): Promise<void> {
+  const res = await fetch(`/api/teleskor/videolar/kanallar/${id}`, { method: "DELETE" });
+  if (!res.ok) await parse<unknown>(res);
+}
+
+export async function apiVideoTara(): Promise<void> {
+  const res = await fetch("/api/teleskor/videolar/tara", jsonInit("POST"));
+  if (!res.ok) await parse<unknown>(res);
+}
+
+export async function apiVideolar(p: {
+  suzgec: VideoSuzgeci;
+  kanal?: number;
+  oncesi?: string;
+  oncesiId?: number;
+}): Promise<VideoSayfasi> {
+  const q = new URLSearchParams({ suzgec: p.suzgec });
+  if (p.kanal) q.set("kanal", String(p.kanal));
+  if (p.oncesi && p.oncesiId) {
+    q.set("oncesi", p.oncesi);
+    q.set("oncesiId", String(p.oncesiId));
+  }
+  const res = await fetch(`/api/teleskor/videolar?${q}`, { cache: "no-store" });
+  return parse<VideoSayfasi>(res);
+}
+
+export async function apiVideoKarari(id: string, karar: "GIZLE" | "GOSTER" | null): Promise<VideoSatiri> {
+  const res = await fetch(`/api/teleskor/videolar/karar/${id}`, jsonInit("PUT", { karar }));
+  return parse<VideoSatiri>(res);
 }
 
 // ---- Teleskor: widget siteleri (V81) ----

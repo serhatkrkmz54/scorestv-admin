@@ -34,6 +34,7 @@ const BASLIKLAR: [string, string][] = [
   ["/teleskor/duyuru", "Duyurular"],
   ["/teleskor/surum-notu", "Sürüm Notları"],
   ["/teleskor/mac-ozeti", "Maç Özeti"],
+  ["/teleskor/video-kanallari", "Video Kanalları"],
   ["/teleskor/widget-siteleri", "Widget Siteleri"],
   ["/teleskor/one-cikan-ligler", "Öne Çıkan Ligler"],
   ["/teleskor/kadro", "Kadro Masası"],

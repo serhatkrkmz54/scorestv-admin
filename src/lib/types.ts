@@ -1845,6 +1845,66 @@ export interface TvDefterSatiri {
   dep: TvTakim;
 }
 
+/** VİDEO KANALLARI (Teleskor V131) — uygulamanın Akış › Videolar sekmesi. */
+export interface VideoKanali {
+  id: number;
+  youtubeId: string;
+  ad: string;
+  kullaniciAdi?: string | null;
+  logo?: string | null;
+  takimId?: number | null;
+  takimAdi?: string | null;
+  sira: number;
+  acik: boolean;
+  tarandi?: string | null;
+  hata?: string | null;
+  gorunen: number;
+  elenen: number;
+  gizlenen: number;
+  sonVideo?: string | null;
+}
+
+export interface VideoDurumu {
+  anahtarVar: boolean;
+  acik: boolean;
+  uygulamada: boolean;
+  bugunkuIstek: number;
+  istekTavani: number;
+  taramaDk: number;
+  enUzunSn: number;
+  saklamaGun: number;
+  sonTur?: string | null;
+  sonHata?: string | null;
+}
+
+export interface VideoKanalSayfasi {
+  durum: VideoDurumu;
+  kanallar: VideoKanali[];
+}
+
+export type VideoSuzgeci = "GORUNEN" | "ELENEN" | "GIZLENEN";
+
+export interface VideoSatiri {
+  id: string;
+  sira: number;
+  kanalId: number;
+  kanalAdi: string;
+  baslik: string;
+  kapak?: string | null;
+  sure?: number | null;
+  enBoy?: number | null;
+  izlenme?: number | null;
+  zaman: string;
+  elenme?: string | null;
+  karar?: "GIZLE" | "GOSTER" | null;
+  gorunur: boolean;
+}
+
+export interface VideoSayfasi {
+  videolar: VideoSatiri[];
+  devam: boolean;
+}
+
 /**
  * WİDGET SİTELERİ (Teleskor V81) — teleskor.com.tr/w/... widget'larını
  * gömen siteler. `turler` gelmezse site bütün widget türlerini kullanabilir.
