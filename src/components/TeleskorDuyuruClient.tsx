@@ -268,8 +268,9 @@ export default function TeleskorDuyuruClient() {
             onChange={(e) => setHedefYol(e.target.value)}
           />
           <div className="muted" style={{ fontSize: 11.5 }}>
-            Bildirime dokununca uygulamada açılacak yer. Boş bırakılırsa ana
-            ekran açılır.
+            Bildirime dokununca uygulamada açılacak yer: tp-rehber (Tele
+            Puan rehberi, uygulama 1.0.97 ve üstü), market, davet, kdd (Kim
+            Daha Değerli?). Boş bırakılırsa ana ekran açılır.
           </div>
         </div>
 
