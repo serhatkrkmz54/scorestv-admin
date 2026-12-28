@@ -130,6 +130,7 @@ const TUR_TR: Record<string, string> = {
   GOL_YAGMURU_ODUL: "GOLinko ödülü",
   KDD_ODUL: "Kim Daha Değerli? ödülü",
   GONDERI_ODUL: "Tahmin/kupon ödülü",
+  DAVET_ODUL: "Davet ödülü",
   PREMIUM_YARISMA: "Premium haftalık yarışma ödülü",
   MARKET_ALIM: "Market alışverişi",
   MARKET_IADE: "Market iadesi",
