@@ -131,6 +131,7 @@ const TUR_TR: Record<string, string> = {
   KDD_ODUL: "Kim Daha Değerli? ödülü",
   GONDERI_ODUL: "Tahmin/kupon ödülü",
   DAVET_ODUL: "Davet ödülü",
+  MAC_PAYLASIM: "Maç paylaşımı",
   PREMIUM_YARISMA: "Premium haftalık yarışma ödülü",
   MARKET_ALIM: "Market alışverişi",
   MARKET_IADE: "Market iadesi",
