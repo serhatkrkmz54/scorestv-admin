@@ -27,14 +27,21 @@ import type { KadroTakimBulgusu, VideoKanali, VideoKanalSayfasi, VideoSatiri, Vi
 /** Teleskor `VideoKurali.Elenme` ile aynı kodlar. */
 const ELENME: Record<string, string> = {
   YATAY: "Yatay video",
-  UZUN: "Süre sınırından uzun",
-  HENUZ_HAZIR_DEGIL: "YouTube henüz işliyor, yeniden bakılacak",
-  GOMULEMEZ: "Sahibi başka uygulamada oynatmaya kapatmış",
+  UZUN: "Çok uzun",
+  HENUZ_HAZIR_DEGIL: "YouTube henüz işliyor",
+  GOMULEMEZ: "Sahibi kapatmış",
   HERKESE_ACIK_DEGIL: "Herkese açık değil",
   CANLI: "Canlı yayın",
   BOLGE: "Türkiye'de izlenemiyor",
   YAS_SINIRI: "Yaş sınırlı",
   COCUK: "Çocuklara yönelik işaretli",
+};
+/** Kendiliğinden anlaşılmayan sebebin açıklaması (etiketin altında). */
+const ACIKLAMA: Record<string, string> = {
+  HENUZ_HAZIR_DEGIL: "Birazdan kendiliğinden yeniden bakılır.",
+  GOMULEMEZ: "Kanal bu videonun başka uygulamada oynatılmasına izin vermiyor.",
+  YAS_SINIRI: "YouTube bunu yalnız kendi uygulamasında açıyor.",
+  COCUK: "YouTube'un çocuk içeriği kuralları yüzünden gösterilmiyor.",
 };
 /** Sunucu yalnız bu ikisinde "Göster"i kabul eder; öbürleri uygulamada açılmaz. */
 const GOSTERILEBILIR = new Set(["YATAY", "UZUN"]);
@@ -471,6 +478,13 @@ export default function TeleskorVideoKanallariClient() {
             ))}
           </select>
         </div>
+        {suzgec === "ELENEN" && d && (
+          <div className="muted" style={{ marginTop: 12 }}>
+            Kanalın bütün yeni videolarına bakılır; uygulamaya yalnız dikey ve en çok{" "}
+            {d.enUzunSn % 60 === 0 ? `${d.enUzunSn / 60} dakikalık` : `${d.enUzunSn} saniyelik`} olanlar girer. Maç özeti, röportaj
+            gibi yatay videoların burada olması normal. Yatay ya da uzun bir videoyu yine de istiyorsanız <b>Göster</b> deyin.
+          </div>
+        )}
         {videolar == null ? (
           <div className="muted">Yükleniyor...</div>
         ) : videolar.length === 0 ? (
@@ -487,12 +501,37 @@ export default function TeleskorVideoKanallariClient() {
                       alt=""
                       loading="lazy"
                       referrerPolicy="no-referrer"
-                      style={{ width: "100%", aspectRatio: "9 / 16", objectFit: "cover", borderRadius: 8, background: "var(--border)" }}
+                      style={{
+                        width: "100%",
+                        aspectRatio: "9 / 16",
+                        // Yatay videonun kapağı kırpılmaz: dikey gibi görünmesin.
+                        objectFit: v.elenme === "YATAY" ? "contain" : "cover",
+                        borderRadius: 8,
+                        background: "var(--border)",
+                      }}
                     />
                   ) : (
                     <div style={{ width: "100%", aspectRatio: "9 / 16", borderRadius: 8, background: "var(--border)" }} />
                   )}
                 </a>
+                {v.elenme && v.gorunur && (
+                  <div style={{ marginTop: 6 }}>
+                    <span className="badge badge-published">Elle gösterildi</span>
+                  </div>
+                )}
+                {v.elenme && !v.gorunur && (
+                  <div style={{ marginTop: 6 }}>
+                    <span className="badge badge-scheduled">
+                      {ELENME[v.elenme] ?? v.elenme}
+                      {v.elenme === "UZUN" && v.sure ? `: ${sure(v.sure)}` : ""}
+                    </span>
+                    {ACIKLAMA[v.elenme] && (
+                      <div className="cell-sub" style={{ marginTop: 4 }}>
+                        {ACIKLAMA[v.elenme]}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div style={{ fontWeight: 600, fontSize: 13, marginTop: 6 }}>{v.baslik}</div>
                 <div className="cell-sub">
                   {v.kanalAdi} · {tarih(v.zaman)}
@@ -500,7 +539,6 @@ export default function TeleskorVideoKanallariClient() {
                 <div className="cell-sub">
                   {[sure(v.sure), v.izlenme != null ? `${sayi(v.izlenme)} izlenme` : ""].filter(Boolean).join(" · ")}
                 </div>
-                {v.elenme && <div className="cell-sub">{ELENME[v.elenme] ?? v.elenme}</div>}
                 <div style={{ marginTop: 6 }}>
                   {v.gorunur ? (
                     <button className="btn btn-sm" disabled={mesgul} onClick={() => karar(v, "GIZLE")}>
