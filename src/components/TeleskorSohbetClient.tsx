@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   apiTeleskorSikayetler,
-  apiTeleskorMesajSil,
   apiTeleskorSikayetKapat,
   ApiError,
 } from "@/lib/api-client";
 import type { TeleskorSohbetSikayeti } from "@/lib/types";
 import { formatDate } from "@/lib/format";
+import KaldirPenceresi, { type KaldirmaHedefi } from "./akis/KaldirPenceresi";
 import TeleskorOnayModal from "./TeleskorOnayModal";
 import TeleskorMacSohbetleri from "./TeleskorMacSohbetleri";
 
@@ -75,6 +75,8 @@ function SikayetlerSekmesi() {
   const [satirlar, setSatirlar] = useState<TeleskorSohbetSikayeti[]>([]);
   const [loading, setLoading] = useState(true);
   const [hata, setHata] = useState<string | null>(null);
+  const [kaldirilan, setKaldirilan] = useState<KaldirmaHedefi | null>(null);
+  const [bilgi, setBilgi] = useState<string | null>(null);
   const [onay, setOnay] = useState<{
     baslik: string;
     uyari: string;
@@ -120,20 +122,7 @@ function SikayetlerSekmesi() {
   }
 
   function mesajSil(g: TeleskorSohbetSikayeti[]) {
-    const ilk = g[0];
-    setOnay({
-      baslik: "Mesajı sil",
-      uyari:
-        `${ilk.yazar ?? "?"} kullanıcısının mesajı silinecek ve bu mesaja ` +
-        `açılan ${g.length} şikayet kapanacak. Mesaj kullanıcılara ` +
-        "görünmez olur; kayıt kanıt olarak veritabanında kalır.",
-      tehlikeli: true,
-      onayMetni: "Mesajı sil",
-      calistir: async () => {
-        await apiTeleskorMesajSil(ilk.mesaj_id);
-        await yenile();
-      },
-    });
+    setKaldirilan({ tur: "SOHBET", id: g[0].mesaj_id, kullaniciAdi: g[0].yazar ?? undefined });
   }
 
   function sikayetKapat(s: TeleskorSohbetSikayeti) {
@@ -164,6 +153,7 @@ function SikayetlerSekmesi() {
       </div>
 
       {hata && <div className="alert alert-error">{hata}</div>}
+      {bilgi && <div className="alert alert-success">{bilgi}</div>}
 
       <div className="card card-pad">
         {loading ? (
@@ -187,6 +177,18 @@ function SikayetlerSekmesi() {
           </div>
         )}
       </div>
+
+      {kaldirilan && (
+        <KaldirPenceresi
+          hedefler={[kaldirilan]}
+          onKapat={() => setKaldirilan(null)}
+          onBitti={(_, ozet) => {
+            setKaldirilan(null);
+            setBilgi(ozet);
+            void yenile();
+          }}
+        />
+      )}
 
       {onay && (
         <TeleskorOnayModal

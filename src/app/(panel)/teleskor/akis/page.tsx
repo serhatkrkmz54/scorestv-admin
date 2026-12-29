@@ -1,6 +1,6 @@
 import { resolveUser } from "@/lib/auth-server";
 import { teleskorConfigured } from "@/lib/teleskor";
-import TeleskorAkisClient from "@/components/TeleskorAkisClient";
+import TeleskorAkisDenetimi from "@/components/TeleskorAkisDenetimi";
 
 export const dynamic = "force-dynamic";
 
@@ -25,5 +25,5 @@ export default async function TeleskorAkisPage() {
       </div>
     );
   }
-  return <TeleskorAkisClient />;
+  return <TeleskorAkisDenetimi />;
 }

@@ -47,7 +47,7 @@ const BASLIKLAR: [string, string][] = [
   ["/teleskor/kitle", "Kitle"],
   ["/teleskor/destek", "Destek"],
   ["/teleskor/sohbet", "Sohbet"],
-  ["/teleskor/akis", "Akış Şikayetleri"],
+  ["/teleskor/akis", "Akış Denetimi"],
   ["/teleskor/market/siparisler", "Market Siparişleri"],
   ["/teleskor/market", "Telepuan Marketi"],
   ["/teleskor/ayarlar", "Uygulama Ayarları"],

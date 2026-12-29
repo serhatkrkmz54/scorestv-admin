@@ -4820,3 +4820,129 @@ export interface OranOyunu {
   gruplar: string[];
   secenekler: string[];
 }
+
+// ---- Teleskor: akış denetimi (V132) ----
+
+export type IcerikTuru = "GONDERI" | "YORUM" | "SOHBET";
+export type CezaTuru = "YOK" | "UYARI" | "SUSTUR" | "HESAP";
+
+export interface AkisDenetimOzeti {
+  sebepler: { kod: string; ad: string; kural: string }[];
+  /** Paylaşım yasağı süreleri (saat); 0 = yalnız uyarı. */
+  basamaklar: number[];
+  bahisSitesiSaat: number;
+  gecerlilikGun: number;
+  sikayet: number;
+  supheli: number;
+  foto: { acik: boolean; anahtar: boolean; bugun: number; gunluk: number };
+}
+
+export interface AkisYazari {
+  id: number;
+  kullaniciAdi?: string;
+  onayli: boolean;
+  yonetici: boolean;
+  durum: string;
+  yasakBitis?: string | null;
+  /** Süresi dolmamış ihlal sayısı. */
+  ihlal: number;
+}
+
+export interface AkisSatiri {
+  tur: "GONDERI" | "YORUM";
+  id: number;
+  metin?: string | null;
+  macId?: number | null;
+  mac?: string;
+  lig?: string;
+  kategori?: string;
+  tahmin?: string;
+  zaman: string;
+  kaldirildi?: string | null;
+  begeni?: number;
+  yorum?: number;
+  hassasYazar?: boolean;
+  hassasModerasyon?: boolean;
+  haber?: boolean;
+  sikayet: number;
+  foto?: "BEKLIYOR" | "TEMIZ" | "SUPHELI" | "HATA";
+  fotoBulgu?: "KUPON" | "BAHIS_SITESI" | "UYGUNSUZ" | null;
+  fotoGuven?: number | null;
+  gonderiId?: number | null;
+  gonderiMetni?: string | null;
+  haberBaslik?: string | null;
+  haberSlug?: string | null;
+  yazar: AkisYazari;
+  medya?: TeleskorGonderiMedyasi[];
+}
+
+export interface AkisDenetimSayfasi {
+  satirlar: AkisSatiri[];
+  sonraki?: number | null;
+}
+
+export interface IhlalKaydi {
+  id: number;
+  userId: number;
+  kullaniciAdi?: string;
+  tur: IcerikTuru;
+  icerikId: number;
+  sebep: string;
+  sebepAdi: string;
+  aciklama?: string | null;
+  metin?: string | null;
+  medya: number;
+  macId?: number | null;
+  icerikTarihi: string;
+  basamak: number;
+  ceza: CezaTuru;
+  saat?: number | null;
+  yasakBitis?: string | null;
+  rozetAlindi: boolean;
+  yapan?: string | null;
+  zaman: string;
+  gecerli: boolean;
+  geriAlindi?: string | null;
+  geriAlan?: string | null;
+  geriAlmaSebebi?: string | null;
+}
+
+export interface IhlalDefteri {
+  satirlar: IhlalKaydi[];
+  sonraki?: number | null;
+}
+
+export interface KaldirmaOnizlemesi {
+  uye: {
+    id: number;
+    kullaniciAdi?: string;
+    onayli: boolean;
+    yonetici: boolean;
+    durum: string;
+    yasakBitis?: string;
+  };
+  oneri: { basamak: number; ceza: CezaTuru; saat?: number; cezaMetni: string; oncekiKapsam: boolean };
+  gecmis: IhlalKaydi[];
+}
+
+export interface KaldirmaIstegi {
+  tur: IcerikTuru;
+  id: number;
+  sebep: string;
+  aciklama?: string;
+  ceza: "ONERILEN" | CezaTuru;
+  saat?: number;
+  rozetAl?: boolean;
+}
+
+export interface KaldirmaSonucu {
+  ihlalId: number;
+  userId: number;
+  kullaniciAdi?: string;
+  basamak: number;
+  ceza: CezaTuru;
+  saat?: number | null;
+  oncekiKapsam: boolean;
+  rozetAlindi: boolean;
+  cezaMetni: string;
+}

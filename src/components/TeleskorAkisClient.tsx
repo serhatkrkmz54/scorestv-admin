@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   apiTeleskorAkisSikayetler,
-  apiTeleskorGonderiSil,
-  apiTeleskorYorumSil,
   apiTeleskorAkisSikayetKapat,
   apiTeleskorGonderiHassas,
   ApiError,
@@ -14,6 +12,7 @@ import type {
   TeleskorGonderiMedyasi,
 } from "@/lib/types";
 import { formatDate } from "@/lib/format";
+import KaldirPenceresi, { type KaldirmaHedefi } from "./akis/KaldirPenceresi";
 import TeleskorOnayModal from "./TeleskorOnayModal";
 
 /**
@@ -26,31 +25,26 @@ import TeleskorOnayModal from "./TeleskorOnayModal";
  * yorumun hedefi gönderinin içeriği olabilir ve bağlam olmadan karar
  * verilemez.
  *
- * <h3>Üç farklı sonuç, üç farklı düğme</h3>
+ * <h3>Üç farklı sonuç</h3>
  * <ul>
- *   <li><b>Gönderiyi sil:</b> gönderi akıştan, profilden ve ödül
- *       dağıtımından düşer; yorumları da görünmez olur ve üstündeki
- *       BÜTÜN bekleyen şikayetler kapanır.</li>
- *   <li><b>Yorumu sil:</b> gönderiye DOKUNULMAZ, yalnız o yorum gider ve
- *       gönderinin yorum sayacı düşer.</li>
+ *   <li><b>Kaldır (V132):</b> gönderi ya da yorum; sebep ve ceza
+ *       {@link KaldirPenceresi}'nde, kullanıcıya haber gider.</li>
  *   <li><b>Yersiz bul:</b> içeriğe hiç dokunulmaz, şikayet kapanır.</li>
  *   <li><b>Hassas işaretle (V91):</b> gönderi SİLİNMEZ; uygulamada
- *       bulanık ya da gizli gösterilir (izleyenin "hassas içerik"
- *       tercihine göre). Gerekçe zorunlu, denetim kaydına girer.
- *       Şikayetler kendiliğinden kapanmaz: yönetici ayrıca karar verir.</li>
+ *       bulanık ya da gizli gösterilir. Gerekçe zorunlu.</li>
  * </ul>
- * Silme düğmeleri tek düğmeye indirilseydi bir yorum yüzünden gönderiyi
- * kaldırmak tek dokunuş olurdu — orantısız ve geri alınması yönetici
- * müdahalesi gerektiren bir karar.
  *
  * <h3>Satırlar HEDEF başına gruplanıyor</h3>
  * Aynı gönderiyi beş kişi şikayet ettiyse yönetici metni beş kez
  * okumasın. Sayı da bir bilgi ve kartta gösteriliyor.
  */
-export default function TeleskorAkisClient() {
+export default function TeleskorAkisClient({ onDegisti }: { onDegisti?: () => void } = {}) {
   const [satirlar, setSatirlar] = useState<TeleskorAkisSikayeti[]>([]);
   const [loading, setLoading] = useState(true);
   const [hata, setHata] = useState<string | null>(null);
+  const [bilgi, setBilgi] = useState<string | null>(null);
+  /** Kaldırma penceresi (V132): sebep, ceza ve kullanıcıya haber. */
+  const [kaldirilan, setKaldirilan] = useState<KaldirmaHedefi | null>(null);
   const [onay, setOnay] = useState<{
     baslik: string;
     uyari: string;
@@ -102,41 +96,11 @@ export default function TeleskorAkisClient() {
   }
 
   function gonderiSil(g: TeleskorAkisSikayeti[]) {
-    const ilk = g[0];
-    setOnay({
-      baslik: "Gönderiyi sil",
-      uyari:
-        `${ilk.gonderi_yazari ?? "?"} kullanıcısının tahmin gönderisi ` +
-        "silinecek. Gönderi akıştan ve profilinden düşer, ALTINDAKİ " +
-        "YORUMLAR da görünmez olur ve bu gönderiye açılan bekleyen " +
-        "şikayetlerin hepsi kapanır. Tahmin tutsa bile Telepuan ödülü " +
-        "verilmez (kayıp da yazılmaz, iptal edilir). Kayıt kanıt olarak " +
-        "veritabanında kalır.",
-      tehlikeli: true,
-      onayMetni: "Gönderiyi sil",
-      calistir: async () => {
-        await apiTeleskorGonderiSil(ilk.gonderi_id!);
-        await yenile();
-      },
-    });
+    setKaldirilan({ tur: "GONDERI", id: g[0].gonderi_id!, kullaniciAdi: g[0].gonderi_yazari ?? undefined });
   }
 
   function yorumSil(g: TeleskorAkisSikayeti[]) {
-    const ilk = g[0];
-    setOnay({
-      baslik: "Yorumu sil",
-      uyari:
-        `${ilk.yorum_yazari ?? "?"} kullanıcısının yorumu silinecek ve bu ` +
-        `yoruma açılan ${g.length} şikayet kapanacak. GÖNDERİYE ` +
-        "DOKUNULMAZ; yerinde kalır ve görünmeye devam eder. Kayıt kanıt " +
-        "olarak veritabanında kalır.",
-      tehlikeli: true,
-      onayMetni: "Yorumu sil",
-      calistir: async () => {
-        await apiTeleskorYorumSil(ilk.yorum_id!);
-        await yenile();
-      },
-    });
+    setKaldirilan({ tur: "YORUM", id: g[0].yorum_id!, kullaniciAdi: g[0].yorum_yazari ?? undefined });
   }
 
   function hassasDegistir(g: TeleskorAkisSikayeti[]) {
@@ -181,12 +145,8 @@ export default function TeleskorAkisClient() {
   return (
     <div className="stack">
       <div className="spread">
-        <div>
-          <h1 className="page-title">Akış Şikayetleri</h1>
-          <div className="muted" style={{ fontSize: 13 }}>
-            Sosyal akışta kullanıcıların şikayet ettiği tahmin gönderileri ve
-            yorumlar. Bekleyen şikayetler burada; kapatılanlar listeden düşer.
-          </div>
+        <div className="muted" style={{ fontSize: 13 }}>
+          Kullanıcıların şikâyet ettiği gönderiler ve yorumlar. Kapatılanlar listeden düşer.
         </div>
         <button className="btn" onClick={yenile}>
           Yenile
@@ -194,6 +154,7 @@ export default function TeleskorAkisClient() {
       </div>
 
       {hata && <div className="alert alert-error">{hata}</div>}
+      {bilgi && <div className="alert alert-success">{bilgi}</div>}
 
       <div className="card card-pad">
         {loading ? (
@@ -219,6 +180,19 @@ export default function TeleskorAkisClient() {
           </div>
         )}
       </div>
+
+      {kaldirilan && (
+        <KaldirPenceresi
+          hedefler={[kaldirilan]}
+          onKapat={() => setKaldirilan(null)}
+          onBitti={(_, ozet) => {
+            setKaldirilan(null);
+            setBilgi(ozet);
+            void yenile();
+            onDegisti?.();
+          }}
+        />
+      )}
 
       {onay && (
         <TeleskorOnayModal
@@ -253,6 +227,15 @@ export default function TeleskorAkisClient() {
     </div>
   );
 }
+
+/** Uygulamanın şikâyet sebepleri (sunucu `SikayetService.SEBEPLER`). */
+const SIKAYET_SEBEBI: Record<string, string> = {
+  HAKARET: "Hakaret ya da küfür",
+  SPAM: "Spam ya da reklam",
+  NEFRET: "Nefret söylemi",
+  BAHIS: "Bahis kuponu ya da bahis sitesi",
+  DIGER: "Diğer",
+};
 
 // ---------------------------------------------------------------------
 
@@ -356,7 +339,7 @@ function SikayetKarti({
           gonderiSilinmis ? null : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <button className="btn btn-sm btn-danger" onClick={onGonderiSil}>
-                Gönderiyi sil
+                Gönderiyi kaldır
               </button>
               <button className="btn btn-sm" onClick={onHassas}>
                 {ilk.hassas_moderasyon ? "Hassas işaretini kaldır" : "Hassas işaretle"}
@@ -375,7 +358,7 @@ function SikayetKarti({
           eylem={
             yorumSilinmis ? null : (
               <button className="btn btn-sm btn-danger" onClick={onYorumSil}>
-                Yorumu sil
+                Yorumu kaldır
               </button>
             )
           }
@@ -396,7 +379,7 @@ function SikayetKarti({
             }}
           >
             <span style={{ flex: 1 }}>
-              <b>Sebep:</b> {s.sebep || "—"}
+              <b>Sebep:</b> {SIKAYET_SEBEBI[s.sebep ?? ""] ?? (s.sebep || "—")}
               <span className="muted" style={{ marginLeft: 8 }}>
                 #{s.sikayet_eden} · {formatDate(s.created_at)}
               </span>
@@ -431,7 +414,7 @@ function SikayetKarti({
  * dikkat dağılırdı. Yönetici kapağa bakıp karar veremiyorsa bağlantıyı
  * yeni sekmede açıyor.
  */
-function Ekler({ medya }: { medya: TeleskorGonderiMedyasi[] }) {
+export function Ekler({ medya }: { medya: TeleskorGonderiMedyasi[] }) {
   return (
     <div
       style={{

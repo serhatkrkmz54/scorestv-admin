@@ -96,6 +96,9 @@ export const OLAY_TR: Record<string, string> = {
   YORUM_DELETED_BY_ADMIN: "Yorum silindi (yönetici)",
   GONDERI_REPORT_DISMISSED_BY_ADMIN: "Gönderi şikayeti yersiz bulundu",
   GONDERI_SENSITIVE_MARKED_BY_ADMIN: "Gönderi hassas işaretlendi / işaret kalktı (yönetici)",
+  ICERIK_IHLALI_KAYDEDILDI: "İçerik kaldırıldı, ihlal yazıldı",
+  ICERIK_IHLALI_GERI_ALINDI: "İhlal geri alındı",
+  AKIS_FOTO_INCELENDI: "Şüpheli fotoğraf incelendi (sorun yok)",
   AUDIT_LOG_VIEWED: "Denetim kaydı görüntülendi",
 
   // Panel içerik ve ayar işlemleri
@@ -181,6 +184,9 @@ export const YONETICI_OLAYLARI = [
   "YORUM_DELETED_BY_ADMIN",
   "GONDERI_REPORT_DISMISSED_BY_ADMIN",
   "GONDERI_SENSITIVE_MARKED_BY_ADMIN",
+  "ICERIK_IHLALI_KAYDEDILDI",
+  "ICERIK_IHLALI_GERI_ALINDI",
+  "AKIS_FOTO_INCELENDI",
   "HABER_KAYDEDILDI",
   "HABER_SILINDI",
   "HABER_ARAMA_MOTORUNA_BILDIRILDI",

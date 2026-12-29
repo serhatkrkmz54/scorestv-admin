@@ -4,6 +4,14 @@
 // gider (backend'e ASLA doğrudan değil). Çerezler otomatik iletilir.
 
 import type {
+  AkisDenetimOzeti,
+  AkisDenetimSayfasi,
+  IcerikTuru,
+  IhlalDefteri,
+  IhlalKaydi,
+  KaldirmaIstegi,
+  KaldirmaOnizlemesi,
+  KaldirmaSonucu,
   PremiumOdemeBildirimi,
   PremiumSatinAlmaSayfasi,
   PremiumSatinAlmaYenileSonucu,
@@ -600,14 +608,6 @@ export async function apiTeleskorSohbetUyeMesajlari(kullaniciId: number, p: {
   return parse<TeleskorSohbetMesajSayfasi>(res);
 }
 
-/** Mesajı gizler; üstündeki BÜTÜN bekleyen şikayetler kapanır. */
-export async function apiTeleskorMesajSil(mesajId: number): Promise<void> {
-  const res = await fetch(`/api/teleskor/sohbet/mesaj/${mesajId}`, {
-    method: "DELETE",
-  });
-  await parse<{ ok: boolean }>(res);
-}
-
 /** Şikayeti yersiz bulup kapatır — mesaja dokunmaz. */
 export async function apiTeleskorSikayetKapat(
   sikayetId: number,
@@ -699,14 +699,6 @@ export async function apiTeleskorAkisSikayetler(
   return parse<TeleskorAkisSikayeti[]>(res);
 }
 
-/** Gönderiyi gizler; üstündeki BÜTÜN bekleyen şikayetler kapanır. */
-export async function apiTeleskorGonderiSil(gonderiId: number): Promise<void> {
-  const res = await fetch(`/api/teleskor/akis/gonderi/${gonderiId}`, {
-    method: "DELETE",
-  });
-  await parse<{ ok: boolean }>(res);
-}
-
 /**
  * Gönderiyi hassas içerik olarak işaretler ya da yönetici işaretini
  * kaldırır — gerekçe ZORUNLU (sunucu en az 3 karakter ister, denetim
@@ -723,14 +715,6 @@ export async function apiTeleskorGonderiHassas(
     body: JSON.stringify({ hassas, gerekce }),
   });
   await parse<{ gonderiId: number; hassas: boolean }>(res);
-}
-
-/** Yorumu gizler — gönderiye dokunmaz, yorum sayacı düşer. */
-export async function apiTeleskorYorumSil(yorumId: number): Promise<void> {
-  const res = await fetch(`/api/teleskor/akis/yorum/${yorumId}`, {
-    method: "DELETE",
-  });
-  await parse<{ ok: boolean }>(res);
 }
 
 /** Akış şikayetini yersiz bulup kapatır — içeriğe dokunmaz. */
@@ -2444,6 +2428,61 @@ export async function apiVideolar(p: {
 export async function apiVideoKarari(id: string, karar: "GIZLE" | "GOSTER" | null): Promise<VideoSatiri> {
   const res = await fetch(`/api/teleskor/videolar/karar/${id}`, jsonInit("PUT", { karar }));
   return parse<VideoSatiri>(res);
+}
+
+// ---- Teleskor: akış denetimi (V132) ----
+
+const sorgu = (p: Record<string, string | number | boolean | null | undefined>) => {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(p)) if (v != null && v !== "" && v !== false) s.set(k, String(v));
+  return s.toString();
+};
+
+export async function apiAkisDenetimi(): Promise<AkisDenetimOzeti> {
+  return parse<AkisDenetimOzeti>(await fetch("/api/teleskor/akis-denetimi", { cache: "no-store" }));
+}
+
+export async function apiAkisDenetimListesi(
+  tur: "gonderiler" | "yorumlar",
+  p: {
+    q?: string;
+    kullanici?: string;
+    macId?: string;
+    fotografli?: boolean;
+    silinen?: boolean;
+    supheli?: boolean;
+    oncesi?: number | null;
+  },
+): Promise<AkisDenetimSayfasi> {
+  return parse<AkisDenetimSayfasi>(
+    await fetch(`/api/teleskor/akis-denetimi/${tur}?${sorgu(p)}`, { cache: "no-store" }),
+  );
+}
+
+export async function apiKaldirmaOnizleme(tur: IcerikTuru, id: number, sebep: string): Promise<KaldirmaOnizlemesi> {
+  return parse<KaldirmaOnizlemesi>(
+    await fetch(`/api/teleskor/akis-denetimi/onizleme?${sorgu({ tur, id, sebep })}`, { cache: "no-store" }),
+  );
+}
+
+export async function apiIcerikKaldir(istek: KaldirmaIstegi): Promise<KaldirmaSonucu> {
+  return parse<KaldirmaSonucu>(await fetch("/api/teleskor/akis-denetimi/kaldir", jsonInit("POST", istek)));
+}
+
+export async function apiIhlaller(kullanici?: string, oncesi?: number | null): Promise<IhlalDefteri> {
+  return parse<IhlalDefteri>(
+    await fetch(`/api/teleskor/akis-denetimi/ihlaller?${sorgu({ kullanici, oncesi })}`, { cache: "no-store" }),
+  );
+}
+
+export async function apiIhlalGeriAl(id: number, gerekce: string): Promise<IhlalKaydi> {
+  return parse<IhlalKaydi>(await fetch(`/api/teleskor/akis-denetimi/ihlaller/${id}`, jsonInit("POST", { gerekce })));
+}
+
+export async function apiFotoTemiz(gonderiId: number): Promise<void> {
+  await parse<{ gonderiId: number }>(
+    await fetch(`/api/teleskor/akis-denetimi/foto/${gonderiId}`, jsonInit("POST", {})),
+  );
 }
 
 // ---- Teleskor: widget siteleri (V81) ----

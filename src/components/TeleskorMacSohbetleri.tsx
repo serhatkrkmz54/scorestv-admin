@@ -6,7 +6,6 @@ import {
   apiTeleskorSohbetMaclar,
   apiTeleskorSohbetMacMesajlari,
   apiTeleskorSohbetUyeMesajlari,
-  apiTeleskorMesajSil,
   ApiError,
 } from "@/lib/api-client";
 import type {
@@ -16,7 +15,7 @@ import type {
   TeleskorSohbetMesajSayfasi,
 } from "@/lib/types";
 import { formatDate, goreliZaman } from "@/lib/format";
-import TeleskorOnayModal from "./TeleskorOnayModal";
+import KaldirPenceresi from "./akis/KaldirPenceresi";
 
 /**
  * MAÇ SOHBETLERİ — hangi maçta sohbette ne yazılmış (4 Ekim 2026).
@@ -340,20 +339,13 @@ export default function TeleskorMacSohbetleri() {
       </div>
 
       {onay && (
-        <TeleskorOnayModal
-          baslik="Mesajı sil"
-          uyari={`${onay.yazar.kullaniciAdi ?? "?"} kullanıcısının mesajı silinecek; bu mesaja açılmış bekleyen şikayetler de kapanır. Mesaj kullanıcılara görünmez olur, kayıt kanıt olarak kalır.`}
-          alanEtiketi="Not (isteğe bağlı — yalnız kendi kaydın için)"
-          alanIpucu="Boş bırakabilirsin"
-          zorunlu={false}
-          onayMetni="Mesajı sil"
-          tehlikeli
+        <KaldirPenceresi
+          hedefler={[{ tur: "SOHBET", id: onay.id, uyeId: onay.yazar.id, kullaniciAdi: onay.yazar.kullaniciAdi ?? undefined }]}
           onKapat={() => setOnay(null)}
-          onOnayla={async () => {
-            await apiTeleskorMesajSil(onay.id);
+          onBitti={(idler) => {
             const an = new Date().toISOString();
             // Görünür listede satır silindi işaretiyle kalır (yönetici ne yaptığını görsün); yenileyince düşer.
-            setMesajlar((l) => l.map((x) => (x.id === onay.id ? { ...x, silindi: an, bekleyenSikayet: 0 } : x)));
+            setMesajlar((l) => l.map((x) => (idler.includes(x.id) ? { ...x, silindi: an, bekleyenSikayet: 0 } : x)));
             setSimdi(Date.now());
             setOnay(null);
           }}
