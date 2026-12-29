@@ -38,6 +38,7 @@ const ELENME: Record<string, string> = {
 };
 /** Kendiliğinden anlaşılmayan sebebin açıklaması (etiketin altında). */
 const ACIKLAMA: Record<string, string> = {
+  CANLI: "Maç yayınıysa Maç Yayınları sayfasına düşer.",
   HENUZ_HAZIR_DEGIL: "Birazdan kendiliğinden yeniden bakılır.",
   GOMULEMEZ: "Kanal bu videonun başka uygulamada oynatılmasına izin vermiyor.",
   YAS_SINIRI: "YouTube bunu yalnız kendi uygulamasında açıyor.",
@@ -150,6 +151,7 @@ export default function TeleskorVideoKanallariClient() {
   const [mesgul, setMesgul] = useState(false);
   const [adres, setAdres] = useState("");
   const [takim, setTakim] = useState<{ id: number; ad: string } | null>(null);
+  const [yalnizYayin, setYalnizYayin] = useState(false);
   const [takimDuzenlenen, setTakimDuzenlenen] = useState<number | null>(null);
 
   const [suzgec, setSuzgec] = useState<VideoSuzgeci>("GORUNEN");
@@ -220,12 +222,13 @@ export default function TeleskorVideoKanallariClient() {
 
   async function ekle() {
     const tamam = await yap(
-      () => apiVideoKanaliEkle({ adres: adres.trim(), takimId: takim?.id, takimAdi: takim?.ad }),
+      () => apiVideoKanaliEkle({ adres: adres.trim(), takimId: takim?.id, takimAdi: takim?.ad, yalnizYayin }),
       "Kanal eklendi, videoları alınıyor.",
     );
     if (tamam) {
       setAdres("");
       setTakim(null);
+      setYalnizYayin(false);
       birazSonraTazele();
     }
   }
@@ -275,7 +278,7 @@ export default function TeleskorVideoKanallariClient() {
           <h1 className="page-title">Video Kanalları</h1>
           <div className="muted">
             Uygulamada Akış › Videolar sekmesi. Eklediğiniz YouTube kanallarının kısa, dikey videoları kendiliğinden gelir.
-            Süre sınırı ve aç/kapa: <Link href="/teleskor/ayarlar#ayar-video_acik">Uygulama Ayarları › Videolar</Link>.
+            Canlı yayınları <Link href="/teleskor/mac-yayinlari">Maç Yayınları</Link>&apos;na düşer. Süre sınırı ve aç/kapa: <Link href="/teleskor/ayarlar#ayar-video_acik">Uygulama Ayarları › Videolar</Link>.
           </div>
         </div>
         <button
@@ -334,6 +337,10 @@ export default function TeleskorVideoKanallariClient() {
             <TakimSecici secili={takim} onSec={setTakim} />
             <div className="hint">Takımı favorileyen kullanıcıya bu kanalın videoları önce gösterilir.</div>
           </div>
+          <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input type="checkbox" checked={yalnizYayin} onChange={(e) => setYalnizYayin(e.target.checked)} />
+            Yalnız maç yayınları için (kısa videoları gösterilmez)
+          </label>
           <div>
             <button className="btn btn-primary" disabled={mesgul || !adres.trim()} onClick={() => void ekle()}>
               {mesgul ? "Bekleyin..." : "Ekle"}
@@ -387,6 +394,27 @@ export default function TeleskorVideoKanallariClient() {
                             <b>{k.ad}</b>
                           </a>
                           <div className="cell-sub">{k.kullaniciAdi ?? k.youtubeId}</div>
+                          {k.yalnizYayin != null && (
+                            <button
+                              className="btn btn-sm btn-ghost"
+                              disabled={mesgul}
+                              title="Değiştirmek için dokunun"
+                              onClick={() =>
+                                void yap(
+                                  () =>
+                                    apiVideoKanaliGuncelle(k.id, {
+                                      acik: k.acik,
+                                      takimId: k.takimId ?? null,
+                                      takimAdi: k.takimAdi ?? null,
+                                      yalnizYayin: !k.yalnizYayin,
+                                    }),
+                                  k.yalnizYayin ? `${k.ad}: kısa videoları da gösteriliyor.` : `${k.ad}: yalnız maç yayınları.`,
+                                )
+                              }
+                            >
+                              {k.yalnizYayin ? "Yalnız maç yayınları" : "Kısa videolar ve maç yayınları"}
+                            </button>
+                          )}
                           {k.hata && <div className="cell-sub" style={{ color: "var(--danger)" }}>{k.hata}</div>}
                         </div>
                       </div>

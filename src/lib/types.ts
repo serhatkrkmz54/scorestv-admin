@@ -1862,6 +1862,61 @@ export interface TvDefterSatiri {
   dep: TvTakim;
 }
 
+/** MAÇ YAYINLARI (Teleskor V134) — maçların YouTube canlı yayınları. */
+export interface MacYayinMaci {
+  id: number;
+  ad: string;
+  lig?: string | null;
+  baslama?: string | null;
+  spor?: string | null;
+}
+
+export type MacYayinHali = "BEKLIYOR" | "CANLI" | "BITTI" | "KAYIP";
+
+export interface MacYayini {
+  id: number;
+  videoId: string;
+  baslik: string;
+  kanal?: string | null;
+  kapak?: string | null;
+  hal: MacYayinHali;
+  karar: "ONERI" | "ONAYLI" | "KALDIRILDI";
+  kaynak: "ELLE" | "KANAL";
+  gomulebilir: boolean;
+  turkiyede: boolean;
+  planlanan?: string | null;
+  basladi?: string | null;
+  bitti?: string | null;
+  macId?: number | null;
+  macAdi?: string | null;
+  lig?: string | null;
+  macBaslama?: string | null;
+  spor?: string | null;
+}
+
+export interface MacYayinSayfasi {
+  anahtarVar: boolean;
+  acik: boolean;
+  sonHata?: string | null;
+  /** Uygulamanın şu an gördüğü yayınların YouTube kimlikleri. */
+  uygulamada: string[];
+  yayinlar: MacYayini[];
+}
+
+export interface MacYayinBakisi {
+  videoId: string;
+  baslik: string;
+  kanal?: string | null;
+  kapak?: string | null;
+  hal: MacYayinHali;
+  gomulebilir: boolean;
+  turkiyede: boolean;
+  planlanan?: string | null;
+  basladi?: string | null;
+  bagliMac?: string | null;
+  adaylar: MacYayinMaci[];
+}
+
 /** VİDEO KANALLARI (Teleskor V131) — uygulamanın Akış › Videolar sekmesi. */
 export interface VideoKanali {
   id: number;
@@ -1879,6 +1934,8 @@ export interface VideoKanali {
   elenen: number;
   gizlenen: number;
   sonVideo?: string | null;
+  /** Kısa videoları gösterilmez, yalnız maç yayını için izlenir (V134; eski sunucuda alan yok). */
+  yalnizYayin?: boolean;
 }
 
 export interface VideoDurumu {

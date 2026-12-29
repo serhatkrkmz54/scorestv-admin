@@ -147,6 +147,10 @@ import type {
   TeleskorOzetUretim,
   OneCikanLigAramaSatiri,
   OneCikanLigIstegi,
+  MacYayinBakisi,
+  MacYayini,
+  MacYayinMaci,
+  MacYayinSayfasi,
   VideoKanali,
   VideoKanalSayfasi,
   VideoSatiri,
@@ -2388,6 +2392,7 @@ export async function apiVideoKanaliEkle(istek: {
   adres: string;
   takimId?: number;
   takimAdi?: string;
+  yalnizYayin?: boolean;
 }): Promise<VideoKanali> {
   const res = await fetch("/api/teleskor/videolar/kanallar", jsonInit("POST", istek));
   return parse<VideoKanali>(res);
@@ -2395,7 +2400,7 @@ export async function apiVideoKanaliEkle(istek: {
 
 export async function apiVideoKanaliGuncelle(
   id: number,
-  istek: { acik: boolean; takimId?: number | null; takimAdi?: string | null },
+  istek: { acik: boolean; takimId?: number | null; takimAdi?: string | null; yalnizYayin?: boolean },
 ): Promise<VideoKanali> {
   const res = await fetch(`/api/teleskor/videolar/kanallar/${id}`, jsonInit("PUT", istek));
   return parse<VideoKanali>(res);
@@ -2435,6 +2440,35 @@ export async function apiVideolar(p: {
 export async function apiVideoKarari(id: string, karar: "GIZLE" | "GOSTER" | null): Promise<VideoSatiri> {
   const res = await fetch(`/api/teleskor/videolar/karar/${id}`, jsonInit("PUT", { karar }));
   return parse<VideoSatiri>(res);
+}
+
+// ---- Teleskor: maç yayınları (V134) ----
+
+export async function apiMacYayinlari(): Promise<MacYayinSayfasi> {
+  return parse<MacYayinSayfasi>(await fetch("/api/teleskor/mac-yayinlari", { cache: "no-store" }));
+}
+
+export async function apiMacYayinBak(adres: string): Promise<MacYayinBakisi> {
+  const res = await fetch(`/api/teleskor/mac-yayinlari/bak?adres=${encodeURIComponent(adres)}`, { cache: "no-store" });
+  return parse<MacYayinBakisi>(res);
+}
+
+export async function apiMacYayinMaclari(gun: string, q: string): Promise<MacYayinMaci[]> {
+  const res = await fetch(`/api/teleskor/mac-yayinlari/maclar?gun=${gun}&q=${encodeURIComponent(q)}`, { cache: "no-store" });
+  return parse<MacYayinMaci[]>(res);
+}
+
+export async function apiMacYayiniEkle(adres: string, macId: number): Promise<MacYayini> {
+  return parse<MacYayini>(await fetch("/api/teleskor/mac-yayinlari", jsonInit("POST", { adres, macId })));
+}
+
+export async function apiMacYayiniOnayla(id: number, macId?: number): Promise<MacYayini> {
+  return parse<MacYayini>(await fetch(`/api/teleskor/mac-yayinlari/${id}`, jsonInit("PUT", { macId })));
+}
+
+export async function apiMacYayiniKaldir(id: number): Promise<void> {
+  const res = await fetch(`/api/teleskor/mac-yayinlari/${id}`, { method: "DELETE" });
+  if (!res.ok) await parse<unknown>(res);
 }
 
 // ---- Teleskor: akış denetimi (V132) ----
