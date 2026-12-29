@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   apiTeleskorOrders,
+  apiTeleskorSmsDurumu,
   apiTeleskorUpdateOrder,
   ApiError,
 } from "@/lib/api-client";
-import type { TeleskorMarketOrder, TeleskorOrderStatus } from "@/lib/types";
+import type { TeleskorMarketOrder, TeleskorOrderStatus, TeleskorSmsDurumu } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 import TeleskorOnayModal from "./TeleskorOnayModal";
 
@@ -26,6 +27,35 @@ function urlKullanicisi(): string | null {
 }
 const abonelikYok = () => () => {};
 const sunucudaKullaniciYok = () => null;
+
+/**
+ * TELEFON ONAYI (V133): SMS çalışıyor mu, market şart koşuyor mu, bugün kaç
+ * SMS gitti. Eski api-1'de ve okunamazsa kutu yok: sipariş listesi beklemez.
+ */
+function SmsDurumu() {
+  const [d, setD] = useState<TeleskorSmsDurumu | null>(null);
+  useEffect(() => {
+    apiTeleskorSmsDurumu().then(setD, () => {});
+  }, []);
+  if (!d) return null;
+  const durum = !d.acik
+    ? "Kapalı: SMS anahtarları sunucuya girilmemiş, market telefon istemiyor."
+    : d.sart
+      ? "Açık: marketten alım için onaylı telefon isteniyor."
+      : "SMS hazır, market henüz telefon istemiyor. Ayarlar, Telepuan grubunda \"Market: onaylı telefon şartı\".";
+  return (
+    <div className="card card-pad" style={{ marginBottom: 12, fontSize: 13 }}>
+      <div style={{ fontWeight: 600 }}>Telefon onayı</div>
+      <div className="muted">{durum}</div>
+      {d.acik && (
+        <div style={{ marginTop: 4 }}>
+          Son 24 saat: {d.gonderilen} / {d.tavan} SMS, {d.onaylanan} numara onaylandı
+          {d.dusen > 0 ? `, ${d.dusen} SMS gönderilemedi (son hata ${d.sonHata ?? "-"})` : ""}.
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * TELESKOR — market siparişleri.
@@ -137,6 +167,8 @@ export default function TeleskorOrdersClient() {
 
       {hata && <div className="alert alert-error">{hata}</div>}
 
+      <SmsDurumu />
+
       <div className="card card-pad">
         <div
           style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}
@@ -210,6 +242,11 @@ export default function TeleskorOrdersClient() {
                       <div className="muted" style={{ fontSize: 12 }}>
                         {s.email ?? `#${s.user_id}`}
                       </div>
+                      {s.telefon ? (
+                        <div className="muted" style={{ fontSize: 12 }}>
+                          {s.telefon} · {s.telefon_onayli ? "onaylı" : "onaysız"}
+                        </div>
+                      ) : null}
                     </td>
                     <td>{s.urun_adi}</td>
                     <td>{s.odenen_puan} TP</td>

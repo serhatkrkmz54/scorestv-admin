@@ -99,6 +99,7 @@ export const OLAY_TR: Record<string, string> = {
   ICERIK_IHLALI_KAYDEDILDI: "İçerik kaldırıldı, ihlal yazıldı",
   ICERIK_IHLALI_GERI_ALINDI: "İhlal geri alındı",
   AKIS_FOTO_INCELENDI: "Şüpheli fotoğraf incelendi (sorun yok)",
+  TELEFON_ONAYLANDI: "Telefon numarası SMS ile onaylandı",
   AUDIT_LOG_VIEWED: "Denetim kaydı görüntülendi",
 
   // Panel içerik ve ayar işlemleri

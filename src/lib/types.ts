@@ -105,6 +105,23 @@ export interface TeleskorMarketOrder {
   yonetici_notu: string | null;
   created_at: string;
   updated_at: string;
+  /** Üyenin ŞU ANKİ numarası ve SMS onayı (V133; eski api-1'de yok). */
+  telefon?: string | null;
+  telefon_onayli?: boolean;
+}
+
+/** SMS onayı, son 24 saat (V133). */
+export interface TeleskorSmsDurumu {
+  /** Anahtarlar sunucuya girilmiş. */
+  acik: boolean;
+  /** Market onaylı telefon istiyor (panel ayarı). */
+  sart: boolean;
+  gonderilen: number;
+  onaylanan: number;
+  dusen: number;
+  tavan: number;
+  sonHata: string | null;
+  sonHataZamani: string | null;
 }
 
 // ---- TELESKOR — Üye yönetimi ----

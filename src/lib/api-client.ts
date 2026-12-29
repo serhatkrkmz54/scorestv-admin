@@ -107,6 +107,7 @@ import type {
   TeleskorMarketProduct,
   TeleskorMarketProductRequest,
   TeleskorMarketOrder,
+  TeleskorSmsDurumu,
   TeleskorOrderStatus,
   TeleskorUserPage,
   TeleskorUserDetail,
@@ -330,6 +331,12 @@ export async function apiTeleskorDeactivateProduct(id: number): Promise<void> {
     method: "DELETE",
   });
   await parse<{ ok: boolean }>(res);
+}
+
+/** SMS onayının durumu; eski api-1'de (V133'ten önce) null. */
+export async function apiTeleskorSmsDurumu(): Promise<TeleskorSmsDurumu | null> {
+  const res = await fetch("/api/teleskor/market/telefon");
+  return res.status === 404 ? null : parse<TeleskorSmsDurumu>(res);
 }
 
 export async function apiTeleskorOrders(params?: {
