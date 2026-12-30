@@ -166,12 +166,14 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
   const oyuncu = o?.yorumlar.oyuncu ?? null;
   // V124: kupon fotoğrafı okumaları (eski api-1'de alan yok, kutu çizilmez).
   const kuponGorsel = o?.yorumlar.kuponGorsel ?? null;
-  // Kutu sayısı 4-13: tek kutuluk sıra kalmasın (5, 10 ve 13 beşerli, 6 ve 9 üçerli, 8, 11 ve 12 dörtlü).
+  // V137: Spor Toto kuponunu görüntüden okuma (eski api-1'de alan yok, kutu çizilmez).
+  const totoGorsel = o?.yorumlar.sporTotoGorsel ?? null;
+  // Kutu sayısı 4-14: tek kutuluk sıra kalmasın (5, 10 ve 13 beşerli, 6 ve 9 üçerli, 8, 11 ve 12 dörtlü).
   const yorumKutusu =
     4 +
-    [dosya, kupon, kuponGorsel, canliOzet, macAnalizi, transfer, brifing, bulten, oyuncu].filter((x) => x != null).length;
+    [dosya, kupon, kuponGorsel, totoGorsel, canliOzet, macAnalizi, transfer, brifing, bulten, oyuncu].filter((x) => x != null).length;
   const yorumSinifi = kutuSinifi(yorumKutusu);
-  const v115 = !!canliOzet || !!macAnalizi || !!transfer || !!brifing || !!bulten || !!oyuncu || !!kuponGorsel;
+  const v115 = !!canliOzet || !!macAnalizi || !!transfer || !!brifing || !!bulten || !!oyuncu || !!kuponGorsel || !!totoGorsel;
   // V124: huninin iki adımı okuma satırlarından (7 gün tutulur) — dönem 7 günden uzunsa not.
   const yediGunNotu = !!o && o.donem.gun > 7 && o.huni.some((a) => YEDI_GUNLUK_OLAYLAR.has(a.olay));
   // api-1 10 Ara: lig satırında başlamış rehber sayıları; yoksa "okunmuyor" eski kuralla, açıklama eski metin.
@@ -304,6 +306,15 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                 }`}
               />
             )}
+            {totoGorsel && (
+              <Kutu
+                baslik="Spor Toto görüntüsü"
+                deger={sayi(totoGorsel.adet)}
+                ipucu={`okunan · ${sayi(totoGorsel.hata ?? 0)} hata · ${dolar(totoGorsel.maliyet, 3)}${
+                  totoGorsel.adet > 0 ? ` · okuma başına ${dolar(totoGorsel.maliyet / totoGorsel.adet, 4)}` : ""
+                }`}
+              />
+            )}
             {canliOzet && (
               <Kutu
                 baslik="Canlı özet"
@@ -377,6 +388,7 @@ export default function OlcumSekmesi({ rehberAc }: { rehberAc: (macId: number) =
                   (dosya?.maliyet ?? 0) +
                   (kupon?.maliyet ?? 0) +
                   (kuponGorsel?.maliyet ?? 0) +
+                  (totoGorsel?.maliyet ?? 0) +
                   (canliOzet?.maliyet ?? 0) +
                   (macAnalizi?.maliyet ?? 0) +
                   (transfer?.maliyet ?? 0) +

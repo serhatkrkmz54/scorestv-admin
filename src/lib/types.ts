@@ -2740,6 +2740,8 @@ export interface PremiumOlcum {
     oyuncu?: PremiumYorumOlcumu;
     /** V124: kupon fotoğrafı okumaları (maliyet defterden, kalıcı; eski sunucuda yok). */
     kuponGorsel?: PremiumYorumOlcumu;
+    /** V137: Spor Toto kuponunu görüntüden okuma (eski sunucuda yok). */
+    sporTotoGorsel?: PremiumYorumOlcumu;
   };
 }
 
