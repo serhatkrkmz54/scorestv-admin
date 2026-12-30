@@ -248,7 +248,14 @@ export default function TeleskorOrdersClient() {
                         </div>
                       ) : null}
                     </td>
-                    <td>{s.urun_adi}</td>
+                    <td>
+                      {s.urun_adi}
+                      {s.premium_gun != null && (
+                        <div className="muted" style={{ fontSize: 12 }}>
+                          Premium {s.premium_gun} gün, kendiliğinden verildi
+                        </div>
+                      )}
+                    </td>
                     <td>{s.odenen_puan} TP</td>
                     <td style={{ maxWidth: 240 }}>
                       {/* KİŞİSEL VERİ: hesap anonimleştirilince Teleskor
@@ -279,7 +286,7 @@ export default function TeleskorOrdersClient() {
                       </span>
                     </td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                      {s.durum !== "TESLIM_EDILDI" && (
+                      {s.durum === "HAZIRLANIYOR" && (
                         <button
                           className="btn btn-sm btn-success"
                           disabled={islemdeki === s.id}
@@ -321,7 +328,11 @@ export default function TeleskorOrdersClient() {
                 "ekranında görünecek."
               : `"${durumModal.siparis.urun_adi}" iptal edilecek. ` +
                 `${durumModal.siparis.odenen_puan} TP kullanıcıya İADE ` +
-                "EDİLECEK ve stok geri eklenecek. İade bir kez yapılır."
+                "EDİLECEK ve stok geri eklenecek." +
+                (durumModal.siparis.premium_gun != null
+                  ? ` Verilen ${durumModal.siparis.premium_gun} gün Premium geri alınacak.`
+                  : "") +
+                " İade bir kez yapılır; iptal edilen sipariş yeniden açılamaz."
           }
           alanEtiketi={
             durumModal.yeni === "TESLIM_EDILDI"

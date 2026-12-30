@@ -30,6 +30,9 @@ type Taslak = {
   sira: string;
   teslimatNotuIstiyor: boolean;
   teslimatAciklamasi: string;
+  /** Premium ürünü mü; süre metni ayrı (kutu kapanınca yazılan kaybolmasın). */
+  premium: boolean;
+  premiumGun: string;
   aktif: boolean;
 };
 
@@ -43,6 +46,8 @@ const BOS: Taslak = {
   sira: "0",
   teslimatNotuIstiyor: false,
   teslimatAciklamasi: "",
+  premium: false,
+  premiumGun: "30",
   aktif: true,
 };
 
@@ -57,6 +62,8 @@ function taslaga(u: TeleskorMarketProduct): Taslak {
     sira: String(u.sira),
     teslimatNotuIstiyor: u.teslimat_notu_istiyor,
     teslimatAciklamasi: u.teslimat_aciklamasi ?? "",
+    premium: u.premium_gun != null,
+    premiumGun: String(u.premium_gun ?? 30),
     aktif: u.aktif,
   };
 }
@@ -71,8 +78,9 @@ function istege(t: Taslak): TeleskorMarketProductRequest {
     // Boş bırakılan limit "sınırsız" demek — null gidiyor.
     kisiBasiLimit: t.kisiBasiLimit.trim() ? Number(t.kisiBasiLimit) : null,
     sira: Number(t.sira),
-    teslimatNotuIstiyor: t.teslimatNotuIstiyor,
+    teslimatNotuIstiyor: !t.premium && t.teslimatNotuIstiyor,
     teslimatAciklamasi: t.teslimatAciklamasi.trim() || null,
+    premiumGun: t.premium ? Number(t.premiumGun) : 0,
     aktif: t.aktif,
   };
 }
@@ -126,15 +134,32 @@ export default function TeleskorMarketClient() {
       setHata("Fiyat en az 1 Telepuan olmalı.");
       return;
     }
+    const gun = Number(taslak.premiumGun);
+    if (taslak.premium && !(Number.isInteger(gun) && gun >= 1 && gun <= 366)) {
+      setHata("Premium süresi 1 ile 366 gün arasında olmalı.");
+      return;
+    }
     setKaydediliyor(true);
     setHata(null);
     try {
-      if (duzenlenen === "yeni") {
-        await apiTeleskorCreateProduct(istege(taslak));
-      } else if (typeof duzenlenen === "number") {
-        await apiTeleskorUpdateProduct(duzenlenen, istege(taslak));
-      }
+      const kayit =
+        duzenlenen === "yeni"
+          ? await apiTeleskorCreateProduct(istege(taslak))
+          : typeof duzenlenen === "number"
+            ? await apiTeleskorUpdateProduct(duzenlenen, istege(taslak))
+            : null;
       setDuzenlenen(null);
+      // Eski api-1 (V135 öncesi) süreyi sessizce atar: ürün puanı alır,
+      // Premium vermezdi. Vitrinde bırakılmıyor.
+      if (kayit && taslak.premium && kayit.premium_gun !== gun) {
+        await apiTeleskorDeactivateProduct(kayit.id);
+        await load();
+        setHata(
+          "api-1 henüz güncellenmemiş: bu ürün Premium veremez, vitrinden kaldırıldı. " +
+            "Sunucuyu güncelleyip ürünü yeniden kaydet.",
+        );
+        return;
+      }
       await load();
     } catch (e) {
       setHata(e instanceof ApiError ? e.message : "Kaydedilemedi.");
@@ -268,15 +293,52 @@ export default function TeleskorMarketClient() {
           <label className="check-row" style={{ marginTop: 10 }}>
             <input
               type="checkbox"
-              checked={taslak.teslimatNotuIstiyor}
+              checked={taslak.premium}
               onChange={(e) =>
-                setTaslak({ ...taslak, teslimatNotuIstiyor: e.target.checked })
+                setTaslak({ ...taslak, premium: e.target.checked })
               }
             />
-            Kullanıcıdan teslimat bilgisi iste (beden, adres, telefon…)
+            Bu ürün TELE SKOR Premium
           </label>
 
-          {taslak.teslimatNotuIstiyor && (
+          {taslak.premium && (
+            <div className="field" style={{ marginTop: 8, maxWidth: 420 }}>
+              <label className="label" htmlFor="premium-gun">
+                Premium süresi (gün)
+              </label>
+              <input
+                id="premium-gun"
+                className="input"
+                type="number"
+                min={1}
+                max={366}
+                value={taslak.premiumGun}
+                onChange={(e) =>
+                  setTaslak({ ...taslak, premiumGun: e.target.value })
+                }
+              />
+              <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                Alınca Premium kendiliğinden açılır, sipariş teslim edildi
+                yazılır; sizin bir şey yapmanız gerekmez. Mağazadan abone
+                olanlar ve 18 yaşından küçükler alamaz.
+              </div>
+            </div>
+          )}
+
+          {!taslak.premium && (
+            <label className="check-row" style={{ marginTop: 10 }}>
+              <input
+                type="checkbox"
+                checked={taslak.teslimatNotuIstiyor}
+                onChange={(e) =>
+                  setTaslak({ ...taslak, teslimatNotuIstiyor: e.target.checked })
+                }
+              />
+              Kullanıcıdan teslimat bilgisi iste (beden, adres, telefon…)
+            </label>
+          )}
+
+          {!taslak.premium && taslak.teslimatNotuIstiyor && (
             <div className="field" style={{ marginTop: 8 }}>
               <label className="label">Kullanıcıya gösterilecek açıklama</label>
               <input
@@ -345,7 +407,14 @@ export default function TeleskorMarketClient() {
                 {rows.map((u) => (
                   <tr key={u.id}>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{u.ad}</div>
+                      <div style={{ fontWeight: 600 }}>
+                        {u.ad}
+                        {u.premium_gun != null && (
+                          <span className="badge" style={{ marginLeft: 6 }}>
+                            Premium {u.premium_gun} gün
+                          </span>
+                        )}
+                      </div>
                       {u.aciklama && (
                         <div className="muted" style={{ fontSize: 12 }}>
                           {u.aciklama.length > 70

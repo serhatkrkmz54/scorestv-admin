@@ -66,6 +66,8 @@ export interface TeleskorMarketProduct {
   sira: number;
   teslimat_notu_istiyor: boolean;
   teslimat_aciklamasi: string | null;
+  /** Dolu ürün TELE SKOR Premium: alınınca bu kadar gün kendiliğinden verilir (V135; sıradan üründe alan yok). */
+  premium_gun?: number | null;
   created_at: string;
   updated_at: string;
   /** İptal edilmemiş sipariş sayısı — yalnız yönetici listesinde gelir. */
@@ -84,6 +86,8 @@ export interface TeleskorMarketProductRequest {
   sira?: number;
   teslimatNotuIstiyor?: boolean;
   teslimatAciklamasi?: string | null;
+  /** 0 = sıradan ürün. */
+  premiumGun?: number;
 }
 
 export type TeleskorOrderStatus = "HAZIRLANIYOR" | "TESLIM_EDILDI" | "IPTAL";
@@ -103,6 +107,8 @@ export interface TeleskorMarketOrder {
   teslimat_notu: string | null;
   /** Kullanıcıya GÖSTERİLİYOR: kargo takip no, kupon kodu, iptal gerekçesi. */
   yonetici_notu: string | null;
+  /** Premium siparişi: verilen gün; iptalde geri alınır (V135). */
+  premium_gun?: number | null;
   created_at: string;
   updated_at: string;
   /** Üyenin ŞU ANKİ numarası ve SMS onayı (V133; eski api-1'de yok). */
