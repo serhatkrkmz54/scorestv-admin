@@ -1,9 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import MacSecici from "@/components/MacSecici";
-import { apiToto, apiTotoEkle, apiTotoGizle, apiTotoMac, apiTotoYenile, ApiError } from "@/lib/api-client";
+import {
+  apiTeleskorUygulamaAyariKaydet,
+  apiToto,
+  apiTotoEkle,
+  apiTotoGizle,
+  apiTotoMac,
+  apiTotoYenile,
+  ApiError,
+} from "@/lib/api-client";
 import { tarih } from "@/lib/mac-yazisi";
 import type { TotoHaftasi, TotoMaci, TotoSayfasi } from "@/lib/types";
 
@@ -247,6 +254,19 @@ export default function TeleskorSporTotoClient() {
     }
   }
 
+  /** Bütün modül: `spor_toto_acik` ayarı (Uygulama Ayarları'ndakinin aynısı). */
+  function acKapa(ac: boolean) {
+    if (!ac && !window.confirm("Spor Toto uygulamada kapatılsın mı? Girişleri kalkar; kayıtlı kuponlar silinmez.")) return;
+    void yap(
+      () =>
+        apiTeleskorUygulamaAyariKaydet("spor_toto_acik", {
+          deger: String(ac),
+          reason: ac ? "Spor Toto sayfasından açıldı" : "Spor Toto sayfasından kapatıldı",
+        }),
+      ac ? "Spor Toto açıldı." : "Spor Toto kapatıldı; uygulamada en geç bir dakika içinde kalkar.",
+    );
+  }
+
   return (
     <div className="stack">
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -255,12 +275,22 @@ export default function TeleskorSporTotoClient() {
           <div className="muted">
             Haftanın 15 maçı, sonuçları ve ikramiyeleri resmî siteden kendiliğinden gelir; bir şey yapmanız gerekmez. Kırmızı
             &quot;Bulunamadı&quot; yazan maçı seçin, yoksa kuponda ihtimali ortalamayla hesaplanır.
-            {sayfa?.sonOkuma ? ` Son okuma ${tarih(sayfa.sonOkuma)}.` : ""}
+            {sayfa?.sonOkuma ? ` Son okuma ${tarih(sayfa.sonOkuma)}.` : ""} Kolon ücreti Uygulama Ayarları &gt; Spor
+            Toto&apos;dan değişir.
           </div>
         </div>
+        {sayfa && (
+          <button
+            className={sayfa.acik ? "btn btn-danger" : "btn btn-primary"}
+            disabled={mesgul}
+            onClick={() => acKapa(!sayfa.acik)}
+          >
+            {sayfa.acik ? "Spor Toto'yu kapat" : "Spor Toto'yu aç"}
+          </button>
+        )}
         <button
           className="btn"
-          disabled={mesgul}
+          disabled={mesgul || !sayfa?.acik}
           onClick={() => void yap(apiTotoYenile, "Resmî liste yeniden okunuyor; birkaç saniye sonra güncellenir.")}
         >
           Şimdi yenile
@@ -274,8 +304,7 @@ export default function TeleskorSporTotoClient() {
       {bilgi && <div className="alert alert-success">{bilgi}</div>}
       {sayfa && !sayfa.acik && (
         <div className="alert alert-error">
-          Spor Toto panelden kapalı; liste okunmuyor, uygulamada görünmüyor.{" "}
-          <Link href="/teleskor/ayarlar#ayar-spor_toto_acik">Uygulama Ayarları › Spor Toto</Link>
+          Spor Toto kapalı; liste okunmuyor, uygulamada görünmüyor. Kayıtlı kuponlar duruyor.
         </div>
       )}
       {sayfa?.sonHata && (
