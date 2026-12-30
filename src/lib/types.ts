@@ -1900,6 +1900,47 @@ export interface MacYayini {
   spor?: string | null;
 }
 
+// ---- Teleskor: Spor Toto (V136) ----
+
+export interface TotoMaci {
+  sira: number;
+  /** Resmî listedeki adlar. */
+  ev: string;
+  dep: string;
+  baslama: string;
+  macId?: number | null;
+  /** Bizdeki maçın adı; bağlı değilse yok. */
+  macAdi?: string | null;
+  elle: boolean;
+  /** Ev, beraberlik, deplasman; toplamı 100. */
+  ihtimal?: number[] | null;
+  kaynak?: "ORAN" | "MODEL" | "ORTALAMA" | null;
+  sonuc?: "1" | "0" | "2" | null;
+  noter: boolean;
+}
+
+export interface TotoHaftasi {
+  id: number;
+  resmiId?: number | null;
+  ad: string;
+  kapanis: string;
+  gizli: boolean;
+  durum: "ACIK" | "KAPANDI" | "SONUCLANDI";
+  kisi: number;
+  kupon: number;
+  oduller: Record<string, { kisi: number; tl: number }>;
+  oneriler: { kolon: number; ihtimal: number; dogru?: number | null; odul?: number | null }[];
+  maclar: TotoMaci[];
+}
+
+export interface TotoSayfasi {
+  acik: boolean;
+  /** Resmî siteden son başarılı okuma. */
+  sonOkuma?: string | null;
+  sonHata?: string | null;
+  haftalar: TotoHaftasi[];
+}
+
 export interface MacYayinSayfasi {
   anahtarVar: boolean;
   acik: boolean;

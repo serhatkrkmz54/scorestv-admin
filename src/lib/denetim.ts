@@ -126,6 +126,7 @@ export const OLAY_TR: Record<string, string> = {
   WIDGET_SITESI_DEGISTI: "Widget sitesi değişti",
   VIDEO_KANALI_DEGISTI: "Video kanalı ya da video değişti",
   MAC_YAYINI_DEGISTI: "Maç yayını bağlandı, onaylandı ya da kaldırıldı",
+  SPOR_TOTO_DEGISTI: "Spor Toto listesi, maçı ya da sonucu değişti",
   SAYFA_META_DEGISTI: "Sayfa başlığı/açıklaması değişti",
   KDD_HAVUZ_DEGISTI: "Kim Daha Değerli? havuzu değişti",
   PREMIUM_UYELIK_VERILDI: "Premium üyelik verildi / süresi değişti",

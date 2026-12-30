@@ -151,6 +151,8 @@ import type {
   MacYayini,
   MacYayinMaci,
   MacYayinSayfasi,
+  TotoHaftasi,
+  TotoSayfasi,
   VideoKanali,
   VideoKanalSayfasi,
   VideoSatiri,
@@ -2469,6 +2471,34 @@ export async function apiMacYayiniOnayla(id: number, macId?: number): Promise<Ma
 export async function apiMacYayiniKaldir(id: number): Promise<void> {
   const res = await fetch(`/api/teleskor/mac-yayinlari/${id}`, { method: "DELETE" });
   if (!res.ok) await parse<unknown>(res);
+}
+
+// ---- Teleskor: Spor Toto (V136) ----
+
+export async function apiToto(): Promise<TotoSayfasi> {
+  return parse<TotoSayfasi>(await fetch("/api/teleskor/spor-toto", { cache: "no-store" }));
+}
+
+export async function apiTotoYenile(): Promise<void> {
+  const res = await fetch("/api/teleskor/spor-toto/yenile", { method: "POST" });
+  if (!res.ok) await parse<unknown>(res);
+}
+
+export async function apiTotoEkle(ad: string, metin: string): Promise<TotoHaftasi> {
+  return parse<TotoHaftasi>(await fetch("/api/teleskor/spor-toto", jsonInit("POST", { ad, metin })));
+}
+
+export async function apiTotoGizle(hafta: number, gizli: boolean): Promise<TotoHaftasi> {
+  return parse<TotoHaftasi>(await fetch(`/api/teleskor/spor-toto/${hafta}`, jsonInit("PUT", { gizli })));
+}
+
+/** `macId: 0` bağlantıyı kaldırır; `sonuc: ""` elle yazılmış sonucu boşaltır. */
+export async function apiTotoMac(
+  hafta: number,
+  sira: number,
+  degisen: { macId?: number; sonuc?: string; noter?: boolean },
+): Promise<TotoHaftasi> {
+  return parse<TotoHaftasi>(await fetch(`/api/teleskor/spor-toto/${hafta}/mac/${sira}`, jsonInit("PUT", degisen)));
 }
 
 // ---- Teleskor: akış denetimi (V132) ----
