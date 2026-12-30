@@ -6,6 +6,7 @@ import {
   apiTeleskorCreateProduct,
   apiTeleskorUpdateProduct,
   apiTeleskorDeactivateProduct,
+  apiTeleskorHaberGorsel,
   ApiError,
 } from "@/lib/api-client";
 import type {
@@ -72,7 +73,8 @@ function istege(t: Taslak): TeleskorMarketProductRequest {
   return {
     ad: t.ad.trim(),
     aciklama: t.aciklama.trim() || null,
-    gorselUrl: t.gorselUrl.trim() || null,
+    // Boş metin de gidiyor: null "dokunma" demek, fotoğraf kaldırılamazdı.
+    gorselUrl: t.gorselUrl.trim(),
     fiyat: Number(t.fiyat),
     stok: Number(t.stok),
     // Boş bırakılan limit "sınırsız" demek — null gidiyor.
@@ -92,6 +94,8 @@ export default function TeleskorMarketClient() {
   const [duzenlenen, setDuzenlenen] = useState<number | "yeni" | null>(null);
   const [taslak, setTaslak] = useState<Taslak>(BOS);
   const [kaydediliyor, setKaydediliyor] = useState(false);
+  /** Fotoğraf yükleme yüzdesi; null = yükleme yok. */
+  const [yuklenen, setYuklenen] = useState<number | null>(null);
 
   // İlk yükleme efektten: durum yalnız sözün geri çağrılarında yazılıyor
   // (react-hooks/set-state-in-effect).
@@ -123,6 +127,19 @@ export default function TeleskorMarketClient() {
   function duzenlemeAc(u: TeleskorMarketProduct) {
     setTaslak(taslaga(u));
     setDuzenlenen(u.id);
+  }
+
+  async function fotografYukle(dosya: File) {
+    setHata(null);
+    setYuklenen(0);
+    try {
+      const y = await apiTeleskorHaberGorsel(dosya, setYuklenen);
+      setTaslak((t) => ({ ...t, gorselUrl: y.url }));
+    } catch (e) {
+      setHata(e instanceof ApiError ? e.message : "Fotoğraf yüklenemedi.");
+    } finally {
+      setYuklenen(null);
+    }
   }
 
   async function kaydet() {
@@ -265,15 +282,55 @@ export default function TeleskorMarketClient() {
               />
             </div>
             <div className="field">
-              <label className="label">Görsel adresi</label>
-              <input
-                className="input"
-                value={taslak.gorselUrl}
-                onChange={(e) =>
-                  setTaslak({ ...taslak, gorselUrl: e.target.value })
-                }
-                placeholder="https://cdn.teleskor.com.tr/market/termos.jpg"
-              />
+              <label className="label">Fotoğraf</label>
+              {/* Uygulamadaki kutunun oranı: neresi kırpılıyor burada görünsün. */}
+              {taslak.gorselUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={taslak.gorselUrl}
+                  alt=""
+                  style={{
+                    width: 212,
+                    height: 120,
+                    objectFit: "cover",
+                    borderRadius: 8,
+                    display: "block",
+                    marginBottom: 8,
+                  }}
+                />
+              )}
+              <label className="btn">
+                {yuklenen !== null
+                  ? `Yükleniyor %${yuklenen}`
+                  : taslak.gorselUrl
+                    ? "Değiştir"
+                    : "Fotoğraf yükle"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  disabled={yuklenen !== null}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void fotografYukle(f);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              {taslak.gorselUrl && yuklenen === null && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ marginLeft: 6 }}
+                  onClick={() => setTaslak({ ...taslak, gorselUrl: "" })}
+                >
+                  Kaldır
+                </button>
+              )}
+              <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+                Yatay fotoğraf en iyi görünür. JPEG, PNG ya da WebP, en fazla
+                10 MB.
+              </div>
             </div>
           </div>
 
@@ -365,7 +422,7 @@ export default function TeleskorMarketClient() {
           <div className="form-actions">
             <button
               className="btn btn-primary"
-              disabled={kaydediliyor}
+              disabled={kaydediliyor || yuklenen !== null}
               onClick={kaydet}
             >
               {kaydediliyor ? "Kaydediliyor…" : "Kaydet"}
@@ -407,6 +464,21 @@ export default function TeleskorMarketClient() {
                 {rows.map((u) => (
                   <tr key={u.id}>
                     <td>
+                      {u.gorsel_url && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={u.gorsel_url}
+                          alt=""
+                          style={{
+                            width: 71,
+                            height: 40,
+                            objectFit: "cover",
+                            borderRadius: 6,
+                            float: "left",
+                            marginRight: 10,
+                          }}
+                        />
+                      )}
                       <div style={{ fontWeight: 600 }}>
                         {u.ad}
                         {u.premium_gun != null && (
