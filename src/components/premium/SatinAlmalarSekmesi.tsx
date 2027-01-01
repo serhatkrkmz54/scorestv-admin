@@ -529,7 +529,7 @@ export default function SatinAlmalarSekmesi() {
             PLATFORM[hatirlat.platform] ?? hatirlat.platform
           }${hatirlat.erisimBitis ? `, deneme bitişi ${tarih(hatirlat.erisimBitis)}` : ""}): "Ücretsiz deneme bitiyor" ` +
             "bildirimi şimdi gönderilir; saate ve gönderim penceresine bakılmaz. Abonelik başına bir kez gider: " +
-            "abonelik önce mağazaya yeniden sorulur, kullanıcının uygulaması (1.0.138 ve sonrası), bildirim tercihi ve " +
+            "abonelik önce mağazaya yeniden sorulur, kullanıcının uygulaması (1.0.83 ve sonrası), bildirim tercihi ve " +
             "cihazı yine denetlenir. Denetim kaydına gerekçe yazılır."}
           alanEtiketi="Gerekçe (zorunlu)"
           alanIpucu="Örn. Test kipinde sandbox denemesi"

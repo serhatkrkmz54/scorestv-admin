@@ -69,7 +69,7 @@ export default function ErkenErisimSekmesi() {
         </div>
         <div className="muted" style={{ fontSize: 12.5 }}>
           Seçtiğin özellik uygulamada yalnız TELE SKOR Premium üyelerine görünür; seçimi kaldırınca herkese açılır.
-          Premium merkezinde &quot;Erken erişim&quot; bölümünde listelenir. Yalnız 1.0.110 ve sonraki uygulama
+          Premium merkezinde &quot;Erken erişim&quot; bölümünde listelenir. Yalnız 1.0.83 ve sonraki uygulama
           sürümleri uygular; eski sürümler özelliği herkese göstermeye devam eder. Web sitesinde yalnız canlı görsel
           anlatım Pro&apos;ya etkisi var (seçiliyken ziyaretçiye Pro açılmaz).
         </div>

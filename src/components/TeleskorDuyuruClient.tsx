@@ -269,7 +269,7 @@ export default function TeleskorDuyuruClient() {
           />
           <div className="muted" style={{ fontSize: 11.5 }}>
             Bildirime dokununca uygulamada açılacak yer: tp-rehber (Tele
-            Puan rehberi, uygulama 1.0.97 ve üstü), market, davet, kdd (Kim
+            Puan rehberi, uygulama 1.0.83 ve üstü), market, davet, kdd (Kim
             Daha Değerli?). Boş bırakılırsa ana ekran açılır.
           </div>
         </div>

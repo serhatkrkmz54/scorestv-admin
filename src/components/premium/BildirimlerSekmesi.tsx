@@ -166,7 +166,7 @@ export default function BildirimlerSekmesi({
             <Kutu
               baslik="Maç analizi bildirimi açık"
               deger={sayi(macAnaliziKayitli)}
-              ipucu="1.0.123 ve sonrası uygulamada tanıyan ve açık tutan hesap"
+              ipucu="1.0.83 ve sonrası uygulamada tanıyan ve açık tutan hesap"
             />
           )}
           {transferKayitli != null && (
@@ -180,7 +180,7 @@ export default function BildirimlerSekmesi({
             <Kutu
               baslik="Bülten bildirimi açık"
               deger={sayi(bultenKayitli)}
-              ipucu="1.0.131 ve sonrası uygulamada bülten bildirimini tanıyan ve açık tutan hesap"
+              ipucu="1.0.83 ve sonrası uygulamada bülten bildirimini tanıyan ve açık tutan hesap"
             />
           )}
           {lejyonerKayitli != null && (
@@ -194,7 +194,7 @@ export default function BildirimlerSekmesi({
             <Kutu
               baslik="Deneme bildirimi açık"
               deger={sayi(denemeKayitli)}
-              ipucu="1.0.138 ve sonrası uygulamada ücretsiz deneme bildirimini tanıyan ve açık tutan hesap"
+              ipucu="1.0.83 ve sonrası uygulamada ücretsiz deneme bildirimini tanıyan ve açık tutan hesap"
             />
           )}
         </div>
