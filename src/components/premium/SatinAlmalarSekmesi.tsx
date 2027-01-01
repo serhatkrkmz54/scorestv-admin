@@ -17,7 +17,7 @@ import { Kutu, okumaHatasi, sayi, tarih } from "./ortak";
 /**
  * MAĞAZA ÖDEMESİ (api-1 V113, `/admin/premium/satin-almalar`).
  *
- * <p>Tepede "Mağaza ödemesi" kipi (KAPALI / TEST / ACIK), deneme hesapları ve
+ * <p>Tepede satış kipi — Android ve iPhone için AYRI (V140; KAPALI / TEST / ACIK) —, deneme hesapları ve
  * ürün kimlikleri — Ayarlar sekmesindeki satırların aynısı. Altında sunucunun
  * yapılandırma durumu (Apple / Google hazır mı, eksik ortam değişkenleri),
  * sayaçlar (yalnız üretim ortamı), abonelik listesi ve mağaza bildirimleri
@@ -37,7 +37,14 @@ import { Kutu, okumaHatasi, sayi, tarih } from "./ortak";
  * 409/404'te sunucunun Türkçe sebebi pencerede). Düğme yalnız sunucu V123'ü tanıyorsa (kataloğunda ayar var ya da bir
  * satırda hatırlatma anı var): eski api-1'de uç yok, hiçbir şey çizilmez.
  */
-const ODEME_AYARLARI = ["premium_satin_alma", "premium_satin_alma_test", "premium_urun_aylik", "premium_urun_yillik"];
+const ODEME_AYARLARI = [
+  "premium_satin_alma_android",
+  "premium_satin_alma_ios",
+  "premium_satin_alma", // V140 öncesi api-1: iki telefonun ortak kipi (yeni sunucuda yok, çizilmez)
+  "premium_satin_alma_test",
+  "premium_urun_aylik",
+  "premium_urun_yillik",
+];
 
 /**
  * V114 (tadımlık Premium): ücretsiz ekranlardaki kilitli Premium kancaları ve
@@ -53,6 +60,9 @@ const KANCA_AYARLARI = ["premium_kanca_acik", "premium_tadim_acik", "premium_tad
  * ilk anahtar varsa sunucu elle gönderim ucunu da tanıyor demek.
  */
 const DENEME_AYARLARI = ["premium_deneme_hatirlatma", "premium_deneme_hatirlatma_saat"];
+
+/** Satış kipinin panelde okunan adı. */
+const KIP_ADI: Record<string, string> = { KAPALI: "kapalı", TEST: "yalnız deneme hesapları", ACIK: "herkese açık" };
 
 const BOYUT = 50;
 
@@ -219,8 +229,16 @@ export default function SatinAlmalarSekmesi() {
               Sunucu yapılandırması
             </div>
             <span className="muted">
-              Kip: <b>{y.kip}</b>
-              {y.kip === "TEST" && y.testHesaplari.length > 0 && ` · deneme hesapları: ${y.testHesaplari.map((h) => "@" + h).join(", ")}`}
+              {y.kipAndroid && y.kipIos ? (
+                <>
+                  Android: <b>{KIP_ADI[y.kipAndroid] ?? y.kipAndroid}</b> · iPhone: <b>{KIP_ADI[y.kipIos] ?? y.kipIos}</b>
+                </>
+              ) : (
+                <>
+                  Kip: <b>{KIP_ADI[y.kip] ?? y.kip}</b>
+                </>
+              )}
+              {[y.kip, y.kipAndroid, y.kipIos].includes("TEST") && y.testHesaplari.length > 0 && ` · deneme hesapları: ${y.testHesaplari.map((h) => "@" + h).join(", ")}`}
             </span>
           </div>
           <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>

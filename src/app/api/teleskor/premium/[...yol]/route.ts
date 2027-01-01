@@ -52,7 +52,6 @@ const IZINLI: { yontem: string; kalip: RegExp }[] = [
   { yontem: "GET", kalip: /^bildirimler$/ },
   // V107: haftalık tahmin yarışması (sıralama, elle ödeme).
   { yontem: "GET", kalip: /^yarisma$/ },
-  { yontem: "POST", kalip: /^yarisma\/ode$/ },
   // V109: Premium anketleri (oluştur, düzenle, durum, sil, yorum sil) ve erken erişim kataloğu (salt okuma).
   { yontem: "GET", kalip: /^anketler$/ },
   { yontem: "POST", kalip: /^anketler$/ },

@@ -1,26 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiPremiumYarisma, apiPremiumYarismaOde } from "@/lib/api-client";
+import { apiPremiumYarisma } from "@/lib/api-client";
 import type { PremiumYarismaHaftasi, PremiumYarismaSatiri } from "@/lib/types";
-import TeleskorOnayModal from "../TeleskorOnayModal";
 import TeleskorAyarlarClient from "../TeleskorAyarlarClient";
 import { bugunTR, gunYaz, okumaHatasi, sayi } from "./ortak";
 
 /**
- * PREMIUM HAFTALIK TAHMİN YARIŞMASI (api-1 V107, `GET /admin/premium/yarisma`, `POST …/ode`).
+ * PREMIUM HAFTALIK TAHMİN YARIŞMASI (api-1 V107, `GET /admin/premium/yarisma`).
  *
- * <p>Hafta seçici (önceki / sonraki / bu hafta), haftanın durumu, ödüller ve
- * kurallar, sıralama (ilk 50; panel kapalı profili de tam künyeyle görür) ve
- * ödendiyse kazananlar. Ödeme her Çarşamba 05:10'da kendiliğinden; "Şimdi öde"
- * yalnız biten haftada, ödenmemiş sıraları öder (tekrar ödemez), gerekçe ister
- * ve denetime `PREMIUM_YARISMA_ODENDI` olarak geçer.
+ * <p>Hafta seçici (önceki / sonraki / bu hafta), kurallar ve sıralama (ilk 50; panel kapalı profili de tam
+ * künyeyle görür). ÖDÜL YOK (V140): "Şimdi öde" ve ödül ayarı kalktı; geçmişte ödenen haftaların kazananları
+ * defterden gösterilmeye devam eder. Yarışma kapalı gelir: mağazadaki 1.0.83 metni hâlâ "ödül Tele Puan" diyor.
  */
-const AYARLAR = ["premium_yarisma_acik", "premium_yarisma_oduller", "premium_yarisma_en_az"];
+const AYARLAR = ["premium_yarisma_acik", "premium_yarisma_en_az"];
 
 const DURUM: Record<string, { sinif: string; ad: string }> = {
   SURUYOR: { sinif: "badge badge-info", ad: "Sürüyor" },
-  BITTI: { sinif: "badge badge-scheduled", ad: "Bitti, ödenmedi" },
+  BITTI: { sinif: "badge badge-draft", ad: "Bitti" },
   ODENDI: { sinif: "badge badge-published", ad: "Ödendi" },
 };
 
@@ -46,8 +43,6 @@ export default function YarismaSekmesi() {
   const [surum, setSurum] = useState(0);
   const [veri, setVeri] = useState<{ anahtar: string; h: PremiumYarismaHaftasi } | null>(null);
   const [hata, setHata] = useState<string | null>(null);
-  const [bilgi, setBilgi] = useState<string | null>(null);
-  const [ode, setOde] = useState(false);
 
   const anahtar = `${hafta}|${surum}`;
 
@@ -68,20 +63,6 @@ export default function YarismaSekmesi() {
       iptal = true;
     };
   }, [hafta, surum]);
-
-  async function odemeYap(gerekce: string) {
-    const h = veri?.h;
-    if (!h) return;
-    // Hata pencerede gösterilir (onay penceresi yakalar); başarıda kapanır.
-    const r = await apiPremiumYarismaOde(h.hafta.bas, gerekce);
-    setOde(false);
-    setBilgi(
-      r.odenen > 0
-        ? `${gunYaz(r.hafta)} haftası: ${sayi(r.odenen)} sıraya ${sayi(r.toplamTp)} TP ödendi.`
-        : `${gunYaz(r.hafta)} haftasında ödenecek yeni sıra yoktu (zaten ödenmiş ya da sıralama boş).`,
-    );
-    setSurum((x) => x + 1);
-  }
 
   const h = veri?.h ?? null;
   const bayat = !!veri && veri.anahtar !== anahtar;
@@ -109,14 +90,13 @@ export default function YarismaSekmesi() {
           Sonraki hafta
         </button>
         <div className="muted" style={{ fontSize: 12.5, flex: "1 1 260px", minWidth: 0 }}>
-          Akıştaki ödüllü tahmin ve kupon ayakları sayılır; ödeme her Çarşamba 05:10&apos;da kendiliğinden yapılır.
+          Akıştaki ödüllü tahmin ve kupon ayakları sayılır. Yarışmanın Tele Puan ödülü yok.
         </div>
         <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={() => setSurum((x) => x + 1)}>
           Yenile
         </button>
       </div>
       {hata && <div className="alert alert-error">{hata}</div>}
-      {bilgi && <div className="alert alert-success">{bilgi}</div>}
 
       {h && (
         <div className="card card-pad" style={{ opacity: bayat ? 0.55 : 1, transition: "opacity 0.15s", display: "grid", gap: 10 }}>
@@ -127,23 +107,10 @@ export default function YarismaSekmesi() {
             <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
               {!h.acik && <span className="badge badge-archived">Panelde kapalı</span>}
               <span className={(DURUM[h.durum] ?? { sinif: "badge" }).sinif}>{DURUM[h.durum]?.ad ?? h.durum}</span>
-              {h.durum === "BITTI" && (
-                <button
-                  className="btn btn-primary btn-sm"
-                  onClick={() => {
-                    setBilgi(null);
-                    setHata(null);
-                    setOde(true);
-                  }}
-                >
-                  Şimdi öde
-                </button>
-              )}
             </span>
           </div>
           <div className="muted" style={{ fontSize: 12.5 }}>
-            Ödüller: {h.oduller.length ? h.oduller.map((o, i) => `${i + 1}. ${sayi(o)} TP`).join(" · ") : "yok"} · tutan ayak{" "}
-            {h.puanlama.ayak} puan, tutan skor {h.puanlama.skor} puan · sıralama için en az {h.enAz} sonuçlanan ayak
+            Tutan ayak {h.puanlama.ayak} puan, tutan skor {h.puanlama.skor} puan · sıralama için en az {h.enAz} sonuçlanan ayak
           </div>
 
           {h.kazananlar && h.kazananlar.length > 0 && (
@@ -221,20 +188,6 @@ export default function YarismaSekmesi() {
         </div>
       )}
       {!h && !hata && <div className="muted">Yükleniyor…</div>}
-
-      {ode && h && (
-        <TeleskorOnayModal
-          baslik="Yarışma ödülünü öde"
-          uyari={`${gunYaz(h.hafta.bas, false)} - ${gunYaz(h.hafta.bit)} haftasının ödenmemiş sıralarına Tele Puan yazılır ve kazananlara bildirim gider. Ödenmiş sıra yeniden ödenmez. Denetim kaydına işlem ve gerekçe yazılır.`}
-          alanEtiketi="Gerekçe (zorunlu)"
-          alanIpucu="Örn. Zamanlanmış ödeme çalışmadı"
-          azamiUzunluk={200}
-          enAzUzunluk={3}
-          onayMetni="Öde"
-          onKapat={() => setOde(false)}
-          onOnayla={(g) => odemeYap(g)}
-        />
-      )}
     </div>
   );
 }

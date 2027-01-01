@@ -1463,15 +1463,6 @@ export async function apiPremiumYarisma(hafta: string | null): Promise<PremiumYa
   return parse<PremiumYarismaHaftasi>(res);
 }
 
-/** V107: biten haftanın ödenmemiş ödüllerini öder (tekrar ödemez; gerekçe en az 3, denetime geçer). */
-export async function apiPremiumYarismaOde(
-  hafta: string,
-  reason: string,
-): Promise<{ hafta: string; odenen: number; toplamTp: number }> {
-  const res = await fetch(`/api/teleskor/premium/yarisma/ode`, jsonInit("POST", { hafta, reason }));
-  return parse<{ hafta: string; odenen: number; toplamTp: number }>(res);
-}
-
 /** V109: Premium anketleri (en yeni önce, oy ve yorum sayılarıyla). */
 export async function apiPremiumAnketler(): Promise<PremiumAnketListesi> {
   const res = await fetch(`/api/teleskor/premium/anketler`, { cache: "no-store" });

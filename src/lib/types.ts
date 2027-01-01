@@ -3503,6 +3503,9 @@ export interface PremiumSatinAlmaSayaclari {
 
 export interface PremiumOdemeYapilandirma {
   kip: "KAPALI" | "TEST" | "ACIK" | string;
+  /** V140: telefona göre ayrı kip (eski api-1'de yok). */
+  kipAndroid?: string;
+  kipIos?: string;
   testHesaplari: string[];
   urunler: string[];
   apple: { hazir: boolean; eksik: string[] };
