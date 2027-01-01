@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ApiError, apiOranDurumu, apiOranOyunlari, apiOranTazele } from "@/lib/api-client";
+import { ApiError, apiOranDurumu, apiOranOyunlari, apiOranTazele, apiTeleskorUygulamaAyariKaydet } from "@/lib/api-client";
 import type { OranDurumu, OranOyunu } from "@/lib/types";
 import { useEscIleKapat } from "@/lib/esc-kapat";
 import { Kutu, hataMetni, kutuSinifi, sayi, tarih } from "./premium/ortak";
@@ -17,6 +17,11 @@ import { Kutu, hataMetni, kutuSinifi, sayi, tarih } from "./premium/ortak";
  * çek" (onaylı, denetime geçer); ayrıntılarda görülen oyun adları (gün seçici, arama, grup ve spor süzgeci) —
  * Premium'a bağlanacak oyunları gerçek veriyle seçmek için.
  *
+ * <p>KAYNAK (1 Ocak 2027, V139): iddaa bülteni (kredisiz) ya da kredili sağlayıcı; en üstteki düğme `oran_iddaa_acik`
+ * ayarını değiştirir (Uygulama Ayarları'ndakinin aynısı). Açılınca bülten hemen çekilir; kapatılınca çekilmez
+ * (kredi harcar), sunucu sıradaki okumada kendisi çeker. Sayaç ve tavanlar o anki kaynağın. Durum yanıtında
+ * `kaynak` yoksa (V139 öncesi api-1) düğme çizilmez.
+ *
  * <p>Oranlar sunucuda kapalıysa (`ORAN_ENABLED=false`) uçların hiçbiri yok (404). V117 öncesi api-1'de durum
  * `detay`'sız gelir, oyun listesi 404.
  */
@@ -25,6 +30,11 @@ const GUNLER = [1, 3, 7] as const;
 
 /** Ayarların satırı Uygulama Ayarları'nda; bağlantı doğrudan o satıra kayar. */
 const AYAR_BAGLANTISI = "/teleskor/ayarlar#ayar-oran_detay_gunluk_tavan";
+const IDDAA_AYAR_BAGLANTISI = "/teleskor/ayarlar#ayar-oran_iddaa_detay_tavan";
+
+function bulten(d: OranDurumu): boolean {
+  return d.kaynak === "IDDAA";
+}
 
 const SPOR_ADI: Record<string, string> = { FUTBOL: "Futbol", BASKETBOL: "Basketbol" };
 
@@ -64,7 +74,15 @@ function KullanimCubugu({ deger, tavan, etiket }: { deger: number; tavan: number
   );
 }
 
-function TazeleOnayi({ onKapat, onOnayla }: { onKapat: () => void; onOnayla: () => Promise<void> }) {
+function TazeleOnayi({
+  kredisiz,
+  onKapat,
+  onOnayla,
+}: {
+  kredisiz: boolean;
+  onKapat: () => void;
+  onOnayla: () => Promise<void>;
+}) {
   const pencere = useEscIleKapat(onKapat);
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
@@ -93,9 +111,18 @@ function TazeleOnayi({ onKapat, onOnayla }: { onKapat: () => void; onOnayla: () 
         </div>
         <div className="card-pad">
           <div style={{ fontSize: 13, lineHeight: 1.45, marginBottom: 12 }}>
-            Bugünün ve sonraki günlerin programı her spor için sağlayıcıdan hemen çekilir ve maçlarımızla eşleştirilir.
-            Her istek programın günlük istek tavanından düşer ve kredi harcar (zamanlanmış çekim de aynı sayaca
-            yazıyor). Birkaç saniye sürebilir; işlem Denetim Kaydı&apos;na geçer.
+            {kredisiz ? (
+              <>
+                Bülten her spor için bir istekle hemen çekilir ve maçlarımızla eşleştirilir; kredi harcamaz. Birkaç saniye
+                sürebilir; işlem Denetim Kaydı&apos;na geçer.
+              </>
+            ) : (
+              <>
+                Bugünün ve sonraki günlerin programı her spor için sağlayıcıdan hemen çekilir ve maçlarımızla
+                eşleştirilir. Her istek programın günlük istek tavanından düşer ve kredi harcar (zamanlanmış çekim de
+                aynı sayaca yazıyor). Birkaç saniye sürebilir; işlem Denetim Kaydı&apos;na geçer.
+              </>
+            )}
           </div>
           {hata && <div className="alert alert-error">{hata}</div>}
           <div className="form-actions">
@@ -156,9 +183,11 @@ function DetayKarti({ d }: { d: OranDurumu }) {
           Bugünün tavanı doldu: yarına (Türkiye günü) kadar yeni maçın ayrıntısı çekilmez.
         </div>
       )}
-      <div className={`stat-grid${kutuSinifi(4)}`} style={{ marginBottom: 12 }}>
+      <div className={`stat-grid${kutuSinifi(bulten(d) ? 3 : 4)}`} style={{ marginBottom: 12 }}>
         <Kutu baslik="Bugünkü istek" deger={`${sayi(x.bugunIstek)} / ${sayi(x.tavan)}`} ipucu="Türkiye günü · tavana karşı" />
-        <Kutu baslik="Bugünkü kredi" deger={sayi(x.bugunKredi)} ipucu="sağlayıcının bildirdiği, başarılı ya da değil" />
+        {!bulten(d) && (
+          <Kutu baslik="Bugünkü kredi" deger={sayi(x.bugunKredi)} ipucu="sağlayıcının bildirdiği, başarılı ya da değil" />
+        )}
         <Kutu baslik="Saklanan maç" deger={sayi(x.macSayisi)} ipucu="ayrıntısı veritabanında olan" />
         <Kutu baslik="Şu an çekilen" deger={sayi(x.ucusta)} ipucu="uçuştaki istek" />
       </div>
@@ -172,11 +201,43 @@ function DetayKarti({ d }: { d: OranDurumu }) {
         </div>
       )}
       <div style={{ marginTop: 10, fontSize: 13 }}>
-        Günlük tavan ve aç/kapa Uygulama Ayarları&apos;nda (Özellikler grubu: &quot;Tüm oranlar&quot;, &quot;Tüm oranlar
-        günlük istek tavanı&quot;):{" "}
-        <Link href={AYAR_BAGLANTISI} style={{ color: "var(--brand)", fontWeight: 600 }}>
+        Günlük tavan ve aç/kapa Uygulama Ayarları&apos;nda (Özellikler grubu: &quot;Tüm oranlar&quot;,{" "}
+        {bulten(d)
+          ? "\"iddaa bülteni: günde en çok kaç maçın bütün oyunları\""
+          : "\"Tüm oranlar günlük istek tavanı\""}
+        ):{" "}
+        <Link href={bulten(d) ? IDDAA_AYAR_BAGLANTISI : AYAR_BAGLANTISI} style={{ color: "var(--brand)", fontWeight: 600 }}>
           Ayarlara git
         </Link>
+      </div>
+    </div>
+  );
+}
+
+/** Kaynak: iddaa bülteni açık mı; düğme `oran_iddaa_acik` ayarını değiştirir. */
+function KaynakKarti({ d, mesgul, onDegis }: { d: OranDurumu; mesgul: boolean; onDegis: (ac: boolean) => void }) {
+  const acik = bulten(d);
+  return (
+    <div className="card card-pad" data-oran-kaynak>
+      <div className="spread" style={{ gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+        <div style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="card-title" style={{ margin: 0 }}>
+            iddaa bülteni
+          </div>
+          <span className={acik ? "badge badge-published" : "badge badge-flag"}>{acik ? "Açık" : "Kapalı"}</span>
+        </div>
+        <button
+          className={`btn btn-sm ${acik ? "btn-danger" : "btn-primary"}`}
+          disabled={mesgul}
+          onClick={() => onDegis(!acik)}
+        >
+          {mesgul ? "Değiştiriliyor…" : acik ? "iddaa bültenini kapat" : "iddaa bültenini aç"}
+        </button>
+      </div>
+      <div className="muted" style={{ fontSize: 13 }}>
+        {acik
+          ? "Oranlar iddaa bülteninden geliyor: kredi harcamaz, kredili sağlayıcıya hiç istek gitmez. Belgesiz bir adres olduğu için bir gün kapanabilir; o zaman yalnız yeni oran gelmez, aşağıda son hata görünür."
+          : "Oranlar kredili sağlayıcıdan geliyor. Sağlayıcı yanıt vermiyorsa iddaa bültenini açın."}
       </div>
     </div>
   );
@@ -196,19 +257,21 @@ function ProgramKarti({ d, onCek }: { d: OranDurumu; onCek: () => void }) {
         </button>
       </div>
       <div className="muted" style={{ fontSize: 12.5, marginBottom: 12 }}>
-        Maç sonucu ve 2,5 alt/üst oranları; zamanlanmış çekim gün × spor kadar istek atar. İstek tavanı sunucunun
-        ayarında (.env), sayaç gün içinde bellekte.
+        {bulten(d)
+          ? "Maç sonucu ve 2,5 alt/üst oranları; yarım saatte bir, spor başına tek istekle bir hafta ilerisine kadar."
+          : "Maç sonucu ve 2,5 alt/üst oranları; zamanlanmış çekim gün × spor kadar istek atar."}{" "}
+        İstek tavanı sunucunun ayarında (.env), sayaç gün içinde bellekte.
       </div>
       <div style={{ display: "grid", gap: 10, marginBottom: 14 }}>
         <KullanimCubugu deger={d.bugunIstek} tavan={d.gunlukIstekTavani} etiket="Bugünkü program isteği" />
       </div>
-      <div className={`stat-grid${kutuSinifi(4)}`} style={{ marginBottom: 12 }}>
+      <div className={`stat-grid${kutuSinifi(bulten(d) ? 3 : 4)}`} style={{ marginBottom: 12 }}>
         <Kutu
           baslik="Bugünkü istek"
           deger={`${sayi(d.bugunIstek)} / ${sayi(d.gunlukIstekTavani)}`}
           ipucu={`sayaç günü ${d.gun}`}
         />
-        <Kutu baslik="Bugünkü kredi" deger={sayi(d.bugunKredi)} ipucu="program istekleri" />
+        {!bulten(d) && <Kutu baslik="Bugünkü kredi" deger={sayi(d.bugunKredi)} ipucu="program istekleri" />}
         <Kutu
           baslik="Son tur"
           deger={`${sayi(d.sonTurEslesen)} / ${sayi(d.sonTurMac)}`}
@@ -471,6 +534,7 @@ export default function TeleskorOranlarClient() {
   const [hata, setHata] = useState<{ metin: string; kod: number | null } | null>(null);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [onay, setOnay] = useState(false);
+  const [degisiyor, setDegisiyor] = useState(false);
 
   useEffect(() => {
     let iptal = false;
@@ -514,6 +578,31 @@ export default function TeleskorOranlarClient() {
     );
   }
 
+  async function kaynakDegis(ac: boolean) {
+    if (!ac && !window.confirm("iddaa bülteni kapatılsın mı? Oranlar kredili sağlayıcıdan gelir; eldeki oranlar silinmez.")) {
+      return;
+    }
+    setDegisiyor(true);
+    setBilgi(null);
+    try {
+      await apiTeleskorUygulamaAyariKaydet("oran_iddaa_acik", {
+        deger: String(ac),
+        reason: ac ? "Oranlar sayfasından açıldı" : "Oranlar sayfasından kapatıldı",
+      });
+      if (ac) {
+        await tazele();
+      } else {
+        setBilgi("iddaa bülteni kapatıldı; oranlar kredili sağlayıcıdan gelecek.");
+        setSurum((x) => x + 1);
+      }
+    } catch (e) {
+      setHata({ kod: e instanceof ApiError ? e.status : null, metin: hataMetni(e) });
+      setSurum((x) => x + 1);
+    } finally {
+      setDegisiyor(false);
+    }
+  }
+
   return (
     <div style={{ display: "grid", gap: 16, gridTemplateColumns: "minmax(0, 1fr)" }}>
       <div className="card card-pad" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -522,8 +611,8 @@ export default function TeleskorOranlarClient() {
             Maç oranları
           </div>
           <div className="muted" style={{ fontSize: 13 }}>
-            Oranlar kredili bir sağlayıcıdan gelir: günün programı (maç sonucu, 2,5 alt/üst) ve kullanıcı açınca
-            maçın bütün oyunları (&quot;Tüm oranlar&quot;). Uygulamada kaynak gösterilmez.
+            İki çekim var: günün programı (maç sonucu, 2,5 alt/üst) ve kullanıcı açınca maçın bütün oyunları
+            (&quot;Tüm oranlar&quot;). Uygulamada kaynak gösterilmez.
           </div>
         </div>
         <button className="btn btn-ghost btn-sm" style={{ marginLeft: "auto" }} onClick={() => setSurum((x) => x + 1)}>
@@ -536,6 +625,7 @@ export default function TeleskorOranlarClient() {
         !hata && <div className="card card-pad muted">Yükleniyor…</div>
       ) : (
         <>
+          {durum.kaynak && <KaynakKarti d={durum} mesgul={degisiyor} onDegis={(ac) => void kaynakDegis(ac)} />}
           <DetayKarti d={durum} />
           <ProgramKarti
             d={durum}
@@ -547,7 +637,7 @@ export default function TeleskorOranlarClient() {
         </>
       )}
       {(durum || hata?.kod !== 404) && <OyunlarKarti />}
-      {onay && <TazeleOnayi onKapat={() => setOnay(false)} onOnayla={tazele} />}
+      {onay && <TazeleOnayi kredisiz={!!durum && bulten(durum)} onKapat={() => setOnay(false)} onOnayla={tazele} />}
     </div>
   );
 }

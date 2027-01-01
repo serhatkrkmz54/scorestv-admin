@@ -4933,6 +4933,8 @@ export interface OranDurumu {
   sonHataAni?: string | null;
   sporlar?: OranSporDurumu[] | null;
   detay?: OranDetayDurumu | null;
+  /** V139: oranların o anki kaynağı; sayaç ve tavan o kaynağın. Eski api-1'de alan yok. */
+  kaynak?: "IDDAA" | "KREDILI";
 }
 
 /** V117: ayrıntılarda görülen oyun (adlar sağlayıcının). */
